@@ -2,17 +2,28 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime
 from typing import Any, Dict
 
 import aiohttp
-import async_timeout
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_API_TOKEN, DOMAIN
 
 # Default timeout for HTTP requests in seconds
 HTTP_TIMEOUT = 30
+# The app waits up to 75 seconds for the vehicle to confirm a command
+COMMAND_TIMEOUT = 100
+
+
+def auth_headers(api_token: str | None) -> Dict[str, str]:
+    """Return the headers for the app's optional API token."""
+    return {"Authorization": f"Bearer {api_token}"} if api_token else {}
 
 
 async def async_api_call(
@@ -22,6 +33,7 @@ async def async_api_call(
     method: str = "post",
     payload: Any = None,
     error_context: str = "Request",
+    timeout: float = HTTP_TIMEOUT,
 ) -> Dict[str, Any]:
     """Call the MySubaru bridge using Home Assistant's shared aiohttp session.
 
@@ -30,14 +42,20 @@ async def async_api_call(
     or any HTTP status >= 400.
     """
     session = async_get_clientsession(hass)
+    headers = auth_headers(hass.data.get(DOMAIN, {}).get(CONF_API_TOKEN))
     try:
-        async with async_timeout.timeout(HTTP_TIMEOUT):
+        async with asyncio.timeout(timeout):
             if method == "get":
-                resp = await session.get(url)
+                resp = await session.get(url, headers=headers)
             elif payload is not None:
-                resp = await session.post(url, json=payload)
+                resp = await session.post(url, json=payload, headers=headers)
             else:
-                resp = await session.post(url)
+                resp = await session.post(url, headers=headers)
+            if resp.status == 401:
+                raise HomeAssistantError(
+                    f"{error_context} failed: the MySubaru app did not accept the API "
+                    "token; reconfigure the integration with the app's api_token"
+                )
             if resp.status >= 400:
                 detail = await resp.text()
                 raise HomeAssistantError(
@@ -48,11 +66,51 @@ async def async_api_call(
             except ValueError:
                 return {}
     except TimeoutError as err:
-        raise HomeAssistantError(
-            f"{error_context} timed out after {HTTP_TIMEOUT}s"
-        ) from err
+        raise HomeAssistantError(f"{error_context} timed out after {timeout}s") from err
     except aiohttp.ClientError as err:
         raise HomeAssistantError(f"{error_context} failed: {err}") from err
+
+
+async def async_command(
+    hass: HomeAssistant,
+    url: str,
+    *,
+    payload: Any = None,
+    error_context: str = "Command",
+) -> None:
+    """Send a command and raise ``HomeAssistantError`` unless it succeeded.
+
+    The app also answers HTTP 200 if the vehicle rejected the command or did not
+    confirm it. The outcome is in ``status``, or in ``locate_status`` for a
+    location update.
+    """
+    result = await async_api_call(
+        hass,
+        url,
+        payload=payload,
+        error_context=error_context,
+        timeout=COMMAND_TIMEOUT,
+    )
+    if not isinstance(result, dict):
+        return
+    outcomes = (result.get("status"), result.get("locate_status"))
+    if "error" in outcomes:
+        reason = result.get("message") or "the vehicle did not carry it out"
+        raise HomeAssistantError(f"{error_context} failed: {reason}")
+    if "timeout" in outcomes:
+        raise HomeAssistantError(
+            f"{error_context}: no confirmation from the vehicle yet; "
+            "it may still carry it out"
+        )
+
+
+def get_reported_at(vehicle: Dict[str, Any]) -> datetime | None:
+    """Return when the vehicle sent its data to MySubaru, if the app tells.
+
+    This can be long before the app fetched the data.
+    """
+    value = vehicle.get("ReportedAt")
+    return dt_util.parse_datetime(value) if isinstance(value, str) else None
 
 
 def get_lock_status(vehicle: Dict[str, Any]) -> bool | None:

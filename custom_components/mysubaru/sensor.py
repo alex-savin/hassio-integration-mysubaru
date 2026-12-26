@@ -19,6 +19,7 @@ from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
+from .helpers import get_reported_at
 
 
 _TIRE_PRESSURE_RANGES_PSI: Dict[str, tuple[int, int]] = {
@@ -182,6 +183,15 @@ SENSOR_DESCRIPTIONS = [
         value_fn=lambda v: _tire_status(v)[0],
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    SensorDescription(
+        key="last_reported",
+        name="Last Reported",
+        unit=None,
+        icon="mdi:car-clock",
+        value_fn=get_reported_at,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        device_class=SensorDeviceClass.TIMESTAMP,
+    ),
 ]
 
 
@@ -201,6 +211,8 @@ async def async_setup_platform(
             for desc in SENSOR_DESCRIPTIONS:
                 if desc.key.startswith("ev_") and not vehicle.get("EV", False):
                     continue
+                if desc.key == "last_reported" and get_reported_at(vehicle) is None:
+                    continue  # not sent by older versions of the app
                 key = f"{vin}-{desc.key}"
                 if key in added:
                     continue
@@ -256,6 +268,7 @@ class MySubaruSensor(SensorEntity):
         extra: Dict[str, Any] = {
             "vin": self._vin,
             "timestamp": store.get("timestamp"),
+            "reported_at": get_reported_at(vehicle),
         }
 
         if self._description.key == "tires_status":

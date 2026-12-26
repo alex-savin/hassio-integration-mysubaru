@@ -11,7 +11,8 @@
           "pin": "Security PIN",
           "device_id": "Device ID",
           "device_name": "Device name",
-          "region": "Region (USA/CAN)"
+          "region": "Region (USA/CAN)",
+          "api_token": "API token (only if api_token is set in the app)"
         }
       },
       "verify": {
@@ -20,7 +21,23 @@
         "data": {
           "code": "Verification code"
         }
+      },
+      "reconfigure": {
+        "title": "MySubaru Websocket",
+        "description": "Change the connection to the MySubaru websocket app. Leave the API token empty if the app has none.",
+        "data": {
+          "ws_url": "Websocket URL",
+          "api_token": "API token (only if api_token is set in the app)"
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the app, or it could not log in to MySubaru. The app's log has details.",
+      "invalid_api_token": "The app did not accept the API token."
+    },
+    "abort": {
+      "single_instance_allowed": "The integration is already configured.",
+      "reconfigure_successful": "The connection was updated."
     }
   }
 }

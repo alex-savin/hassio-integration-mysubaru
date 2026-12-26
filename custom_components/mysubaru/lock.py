@@ -13,7 +13,12 @@ from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
-from .helpers import async_api_call, get_lock_status, get_door_lock_states
+from .helpers import (
+    async_command,
+    get_door_lock_states,
+    get_lock_status,
+    get_reported_at,
+)
 
 
 async def async_setup_platform(
@@ -88,6 +93,7 @@ class MySubaruLock(LockEntity):
         attrs: Dict[str, Any] = {
             "vin": self._vin,
             "timestamp": store.get("timestamp"),
+            "reported_at": get_reported_at(vehicle),
         }
 
         # Add individual door lock statuses (e.g., door_front_left: LOCKED)
@@ -109,7 +115,7 @@ class MySubaruLock(LockEntity):
         if not base_http:
             raise HomeAssistantError("MySubaru server base URL is unavailable")
 
-        await async_api_call(
+        await async_command(
             self.hass, f"{base_http}/vehicle/{self._vin}/lock", error_context="Lock"
         )
 
@@ -119,7 +125,7 @@ class MySubaruLock(LockEntity):
         if not base_http:
             raise HomeAssistantError("MySubaru server base URL is unavailable")
 
-        await async_api_call(
+        await async_command(
             self.hass, f"{base_http}/vehicle/{self._vin}/unlock", error_context="Unlock"
         )
 

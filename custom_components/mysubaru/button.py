@@ -14,7 +14,7 @@ from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
-from .helpers import async_api_call
+from .helpers import async_command
 
 
 @dataclass
@@ -205,7 +205,7 @@ class MySubaruButton(ButtonEntity):
             selected = store.get("selected_climate_profile", {}).get(self._vin)
             if selected:
                 payload = {"profile": selected}
-        await async_api_call(
+        await async_command(
             self.hass,
             url,
             payload=payload,

@@ -14,7 +14,7 @@ from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
-from .helpers import async_api_call
+from .helpers import async_api_call, async_command
 
 
 @dataclass
@@ -158,7 +158,7 @@ class MySubaruSwitch(SwitchEntity):
             raise HomeAssistantError("MySubaru server base URL is unavailable")
 
         url = f"{base_http}/vehicle/{self._vin}/{action}"
-        await async_api_call(self.hass, url, error_context=f"Command {action}")
+        await async_command(self.hass, url, error_context=f"Command {action}")
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._send_command(self._description.action_on)

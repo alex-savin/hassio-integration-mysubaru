@@ -17,7 +17,7 @@ from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
-from .helpers import get_lock_status, get_door_lock_states
+from .helpers import get_door_lock_states, get_lock_status, get_reported_at
 
 
 @dataclass
@@ -183,6 +183,7 @@ class MySubaruBinarySensor(BinarySensorEntity):
         attrs: Dict[str, Any] = {
             "vin": self._vin,
             "timestamp": store.get("timestamp"),
+            "reported_at": get_reported_at(vehicle),
         }
 
         if self._description.key == "doors_open":

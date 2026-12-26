@@ -56,6 +56,7 @@ For detailed app configuration and endpoints, see the [app documentation](https:
 - EV State of Charge (%) — EV only
 - EV Range (miles) — EV only
 - Tire Pressure Status (with per-tire PSI in attributes)
+- Last Reported: when the vehicle sent its data (needs an app version newer than 1.2.1)
 
 #### Binary Sensors
 - Doors Open (with per-door states in attributes)
@@ -514,7 +515,23 @@ action:
       message: "{{ trigger.event.data.recalls | length }} open recall(s) found for your vehicle."
 ```
 
+## Is the data current?
+
+MySubaru only stores what the vehicle last sent, and the vehicle doesn't send its
+state every time it is locked or unlocked. The `timestamp` attribute is when the
+app fetched the data; the `Last Reported` sensor and the `reported_at` attribute
+are when the vehicle sent it.
+
+Press **Update Location** to make the vehicle send its current state, including
+the locks. This wakes up the vehicle and uses its battery, so avoid doing it often.
+The app also does it at its `location_poll_interval_seconds`.
+
+The lock is only shown as locked if all doors, the tailgate and the hood are. The
+`door_*` attributes tell which one is unlocked.
+
 ## Notes
+- If `api_token` is set in the app, enter the same token when you add the integration, or later with **Reconfigure**.
+- A command that the vehicle rejects or doesn't confirm fails with an error. An automation stops there unless the action has `continue_on_error: true`.
 - App config no longer collects credentials; the config flow sends them to the websocket server during setup.
 - Entities are created dynamically as vehicles are discovered from the websocket stream.
 - Reconnects automatically every 10 seconds on connection failure.
