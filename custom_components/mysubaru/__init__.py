@@ -19,6 +19,7 @@ from homeassistant.helpers.typing import ConfigType
 import homeassistant.helpers.config_validation as cv
 
 from .const import (
+    CONF_API_TOKEN,
     CONF_DEVICE_ID,
     CONF_DEVICE_NAME,
     CONF_PASSWORD,
@@ -30,7 +31,7 @@ from .const import (
     RECONNECT_DELAY,
     UPDATE_SIGNAL,
 )
-from .helpers import async_api_call
+from .helpers import async_api_call, async_command, auth_headers
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -184,13 +185,18 @@ def _update_state(hass: HomeAssistant, payload: str) -> None:
 
 
 async def _listen_ws(
-    hass: HomeAssistant, ws_url: str, stop_event: asyncio.Event
+    hass: HomeAssistant,
+    ws_url: str,
+    api_token: str | None,
+    stop_event: asyncio.Event,
 ) -> None:
     import websockets  # imported lazily to keep HA startup quick
 
     while not stop_event.is_set():
         try:
-            async with websockets.connect(ws_url) as websocket:
+            async with websockets.connect(
+                ws_url, additional_headers=auth_headers(api_token)
+            ) as websocket:
                 _LOGGER.info("connected to MySubaru websocket", extra={"url": ws_url})
                 async for message in websocket:
                     _update_state(hass, message)
@@ -220,6 +226,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ws_url: str = entry.data[CONF_WS_URL]
+    api_token: str | None = entry.data.get(CONF_API_TOKEN)
+    hass.data.setdefault(DOMAIN, {})[CONF_API_TOKEN] = api_token
     stop_event: asyncio.Event = asyncio.Event()
 
     # Send credentials to server on setup
@@ -245,7 +253,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     except HomeAssistantError as err:
         raise ConfigEntryNotReady(
-            f"Cannot reach MySubaru server at {base_http}"
+            f"Cannot use MySubaru server at {base_http}: {err}"
         ) from err
 
     if not status.get("authenticated"):
@@ -258,11 +266,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             )
         except HomeAssistantError as err:
             raise ConfigEntryNotReady(
-                f"Cannot configure MySubaru server at {base_http}"
+                f"Cannot configure MySubaru server at {base_http}: {err}"
             ) from err
 
     task = hass.async_create_background_task(
-        _listen_ws(hass, ws_url, stop_event), name="mysubaru_websocket"
+        _listen_ws(hass, ws_url, api_token, stop_event), name="mysubaru_websocket"
     )
 
     hass.data.setdefault(DOMAIN, {})["runtime"] = {
@@ -292,8 +300,8 @@ def _register_services(hass: HomeAssistant, base_http: str) -> None:
 
     VIN_SCHEMA = vol.Schema({vol.Required("vin"): str})
 
-    async def _post(url: str, payload: Any = None) -> Dict[str, Any]:
-        return await async_api_call(hass, url, payload=payload)
+    async def _post(url: str, payload: Any = None) -> None:
+        await async_command(hass, url, payload=payload)
 
     async def _get(url: str) -> Any:
         return await async_api_call(hass, url, method="get")
