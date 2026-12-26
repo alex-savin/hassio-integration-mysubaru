@@ -56,7 +56,7 @@ For detailed app configuration and endpoints, see the [app documentation](https:
 - EV State of Charge (%) — EV only
 - EV Range (miles) — EV only
 - Tire Pressure Status (with per-tire PSI in attributes)
-- Last Reported: when the vehicle sent its data (needs an app version newer than 1.2.1)
+- Last Reported: when the vehicle sent its data (needs app version 1.3.0 or newer)
 
 #### Binary Sensors
 - Doors Open (with per-door states in attributes)
