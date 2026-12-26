@@ -119,9 +119,12 @@ def _update_state(hass: HomeAssistant, payload: str) -> None:
         # Track troubles if present
         troubles = vehicle.get("Troubles") or {}
         prev_troubles = troubles_store.get(vin) or {}
-        # Normalize to dict[str,str]
+        # Normalize to code -> description; the app sends {"Description": ...}
         current = (
-            {k: str(v) for k, v in troubles.items()}
+            {
+                k: str(v.get("Description") or k) if isinstance(v, dict) else str(v)
+                for k, v in troubles.items()
+            }
             if isinstance(troubles, dict)
             else {}
         )
