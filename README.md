@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/mysubaru/brand/dark_logo%402x.png">
+  <img alt="MySubaru for Home Assistant" src="custom_components/mysubaru/brand/logo%402x.png" height="96">
+</picture>
+
 # MySubaru Websocket Home Assistant integration (stub)
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
