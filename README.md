@@ -3,100 +3,111 @@
   <img alt="MySubaru for Home Assistant" src="custom_components/mysubaru/brand/logo%402x.png" height="96">
 </picture>
 
-# MySubaru Websocket Home Assistant integration (stub)
+# MySubaru Websocket integration for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![Validate](https://github.com/alex-savin/hassio-integration-mysubaru/actions/workflows/validate.yml/badge.svg)](https://github.com/alex-savin/hassio-integration-mysubaru/actions/workflows/validate.yml)
 
-Home Assistant integration that connects to the MySubaru Websocket App, receives real-time vehicle data, and exposes comprehensive entities and services for monitoring and controlling your Subaru.
+Home Assistant integration that connects to the MySubaru Websocket App, receives vehicle data as soon as the app has it, and provides entities and services for monitoring and controlling your Subaru.
 
 ## Prerequisites
 
-This integration requires the **[MySubaru Websocket App](https://github.com/alex-savin/hassio-apps/tree/main/mysubaru-ws)** to be installed and running.
+- Home Assistant 2024.11 or newer
+- The **[MySubaru Websocket app](https://github.com/alex-savin/hassio-apps/tree/main/mysubaru-ws)**, version 1.3.0 or newer recommended. Apps were called add-ons before Home Assistant 2026.2, and need Home Assistant OS or a supervised installation.
+- A MySubaru account with an active subscription, and its PIN
 
-The app connects to MySubaru's servers, authenticates with your credentials, and exposes vehicle status via a local websocket. This integration then connects to that websocket to create Home Assistant entities.
+The app logs in to MySubaru and provides the state of your vehicles over a websocket. This integration connects to it and creates the entities.
 
-### App Installation
+### Install the app
 
 1. Add the app repository to Home Assistant:
-   - Go to **Settings → Add-ons → Add-on Store**
-   - Click the three dots (⋮) in the top right → **Repositories**
-   - Add: `https://github.com/alex-savin/hassio-apps`
-2. Find and install **MySubaru Websocket**
-3. Configure the app with your MySubaru credentials
-4. Start the app
-5. Note the websocket URL (typically `ws://homeassistant.local:8080/ws` or `ws://localhost:8080/ws`)
 
-For detailed app configuration and endpoints, see the [app documentation](https://github.com/alex-savin/hassio-apps/tree/main/mysubaru-ws).
+   [![Add the repository to your Home Assistant instance.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Falex-savin%2Fhassio-apps)
 
-## Install
+   Or open the app store in the settings, click the three dots (⋮) → **Repositories**, and add `https://github.com/alex-savin/hassio-apps`.
+2. Install **MySubaru Websocket** and start it.
 
-### HACS (Recommended)
+The app needs no configuration: your MySubaru credentials are entered in the integration. Its options are described in the [app documentation](https://github.com/alex-savin/hassio-apps/tree/main/mysubaru-ws).
+
+## Install the integration
+
+### HACS (recommended)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=alex-savin&repository=hassio-integration-mysubaru&category=integration)
 
-1. Open HACS in Home Assistant
-2. Click "Integrations"
-3. Click the three dots in the top right corner
-4. Select "Custom repositories"
-5. Add this repository URL: `https://github.com/alex-savin/hassio-integration-mysubaru`
-6. Select "Integration" as the category
-7. Click "Add"
-8. Search for "MySubaru" and install it
-9. Restart Home Assistant
+1. Click the button above. Or open HACS, click the three dots → **Custom repositories**, and add `https://github.com/alex-savin/hassio-integration-mysubaru` with the category **Integration**.
+2. Download **MySubaru Websocket**.
+3. Restart Home Assistant.
 
-### Manual Installation
-1. Copy `custom_components/mysubaru` into your Home Assistant config directory.
-2. Restart Home Assistant
-3. In Settings → Devices & Services, click "Add Integration", search for "MySubaru", enter the websocket URL and your MySubaru credentials (username/password/PIN/device id/name/region). If the server reports the device is unregistered, a verification code will be sent and the flow will prompt for it.
-4. Sensors/binary sensors will appear per vehicle once a payload is received. Listen for the `mysubaru_updated` event to inspect raw payloads.
+### Manual
 
-### Entities (per vehicle)
+1. Download `mysubaru.zip` from the [latest release](https://github.com/alex-savin/hassio-integration-mysubaru/releases/latest), and extract it to `custom_components/mysubaru` in your Home Assistant configuration directory.
+2. Restart Home Assistant.
 
-#### Sensors
+## Configuration
+
+Go to **Settings → Devices & services → Add integration**, and search for **MySubaru Websocket**.
+
+| Field | Description |
+|-------|-------------|
+| Websocket URL | Keep the default, `ws://a06ed963-mysubaru-ws:8080/ws`, if the app runs on the same Home Assistant. For another host, see the port configuration in the app documentation |
+| Username, password, PIN | Those of your MySubaru account |
+| Device ID, device name | How MySubaru identifies this installation. Keep the generated ID; a new ID has to be verified again |
+| Region | `USA` or `CAN` |
+| API token | Only if `api_token` is set in the app |
+
+If MySubaru doesn't know the device yet, it sends you a verification code, which you enter in the next step. The entities appear once the app has loaded your vehicles.
+
+To change the websocket URL or the API token later, use **Reconfigure**. To change the MySubaru credentials, remove the integration and add it again.
+
+## Entities (per vehicle)
+
+### Sensors
 - Odometer (miles)
 - Fuel Level (%)
 - Range (km)
 - Average MPG
-- EV State of Charge (%) — EV only
-- EV Range (miles) — EV only
+- EV State of Charge (%): plug-in hybrids only
+- EV Range (miles): plug-in hybrids only
 - Tire Pressure Status (with per-tire PSI in attributes)
 - Last Reported: when the vehicle sent its data (needs app version 1.3.0 or newer)
 
-#### Binary Sensors
+### Binary Sensors
 - Doors Open (with per-door states in attributes)
 - Windows Open (with per-window states in attributes)
-- Locked (with per-door lock states in attributes)
+- Locked (with per-door lock states in attributes). As for every lock sensor in Home Assistant, `on` means unlocked
 - Troubles (active trouble codes with descriptions)
 
-#### Lock
+### Lock
 - Aggregated door lock with remote lock/unlock commands
 
-#### Device Tracker
+### Device Tracker
 - GPS location with heading
 
-#### Select
-- Climate Profile selector (user and factory presets, persisted across restarts)
+### Select
+- Climate Profile: the climate preset that **Remote Start** uses, one of Subaru's or your own. The selection is kept across restarts
 
-#### Buttons
+### Buttons
 - Lock / Unlock Doors
-- Remote Start / Remote Stop
-- Start Charging (EV only)
-- Update Location (forced GPS poll)
+- Remote Start / Remote Stop (if the vehicle supports it)
+- Start Charging (plug-in hybrids only)
+- Update Location (makes the vehicle send its position and current state)
 - Horn Start / Horn Stop
 - Lights Start / Lights Stop
 - Cancel Lock / Cancel Unlock / Cancel Engine Start / Cancel Lights / Cancel Horn & Lights
 - Start Trip Log / Stop Trip Log
 
-#### Switches
-- Valet Mode (on/off with status polling)
-- GeoFence Alerts (activate/deactivate)
-- Speed Fence Alerts (activate/deactivate)
-- Curfew Alerts (activate/deactivate)
+### Switches
+- Valet Mode
+- GeoFence Alerts
+- Speed Fence Alerts
+- Curfew Alerts
 
-### Services
+Only the state of Valet Mode is read from MySubaru, once at startup. The other switches start as `off`, and then show the last command that you sent from Home Assistant.
 
-Parameterized commands and data queries are exposed as HA services under `mysubaru.*`:
+## Services
+
+Parameterized commands and data queries are available as services (actions) under `mysubaru.*`. All of them except `refresh_vehicles` need the `vin` of the vehicle, which is an attribute of the entities:
 
 | Service | Description |
 |---------|-------------|
@@ -121,9 +132,9 @@ Parameterized commands and data queries are exposed as HA services under `mysuba
 | `mysubaru.request_roadside_assistance` | Request roadside help |
 | `mysubaru.refresh_vehicles` | Force refresh vehicle list |
 
-Data query services fire HA events (e.g. `mysubaru_trips`, `mysubaru_recalls`) so automations can consume results.
+The `get_*` services return their result as an event, which automations can use as a trigger.
 
-### Events
+## Events
 
 | Event | Description |
 |-------|-------------|
@@ -132,65 +143,72 @@ Data query services fire HA events (e.g. `mysubaru_trips`, `mysubaru_recalls`) s
 | `mysubaru_command_status` | Fired on command status changes |
 | `mysubaru_trips` | Fired with trip data from `get_trips` service |
 | `mysubaru_recalls` | Fired with recall data from `get_recalls` service |
-| `mysubaru_warning_lights` | Fired with warning light data |
+| `mysubaru_warning_lights` | Fired with warning light data from `get_warning_lights` service |
+| `mysubaru_roadside_assistance` | Fired with roadside assistance info from `get_roadside_assistance` service |
+| `mysubaru_model_info` | Fired with model, trim and features from `get_model_info` service |
+| `mysubaru_favorite_pois` | Fired with the saved POIs from `get_favorite_pois` service |
 | `mysubaru_*_settings` | Fired with settings data from `get_*_settings` services |
 
 ## Automation examples
 
-#### Remind if doors are open after you arrive home
+Replace `your_car` with the name of your vehicle in the entity IDs, and `mobile_app_your_phone` with your own notification service.
+
+The vehicle doesn't report every change at once, so a state can be out of date. See [Is the data current?](#is-the-data-current)
+
+### Remind if doors are open after you arrive home
 ```yaml
 alias: Subaru door reminder at home
-trigger:
-	- platform: state
-		entity_id: binary_sensor.your_car_doors_open
-		to: 'on'
-		for: '00:05:00'
-condition:
-	- condition: state
-		entity_id: device_tracker.your_car_location
-		state: 'home'
-action:
-	- service: notify.mobile_app_your_phone
-		data:
-			title: "Subaru doors open"
-			message: "{{ state_attr('binary_sensor.your_car_doors_open', 'friendly_name') }} still shows doors open."
-``` 
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.your_car_doors_open
+    to: 'on'
+    for: '00:05:00'
+conditions:
+  - condition: state
+    entity_id: device_tracker.your_car_location
+    state: 'home'
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "Subaru doors open"
+      message: "{{ state_attr('binary_sensor.your_car_doors_open', 'friendly_name') }} still shows doors open."
+```
 
-#### Remind if any doors/windows are open when locking up for the night
+### Remind if any doors/windows are open when locking up for the night
 ```yaml
 alias: Subaru close up reminder
-trigger:
-	- platform: time
-		at: '22:30:00'
-condition:
-	- condition: or
-		conditions:
-			- condition: state
-				entity_id: binary_sensor.your_car_doors_open
-				state: 'on'
-			- condition: state
-				entity_id: binary_sensor.your_car_windows_open
-				state: 'on'
-action:
-	- service: persistent_notification.create
-		data:
-			title: "Subaru not secured"
-			message: >-
-				Doors: {{ states('binary_sensor.your_car_doors_open') }},
-				Windows: {{ states('binary_sensor.your_car_windows_open') }}.
-				Please close and lock the vehicle.
-``` 
+triggers:
+  - trigger: time
+    at: '22:30:00'
+conditions:
+  - condition: or
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.your_car_doors_open
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.your_car_windows_open
+        state: 'on'
+actions:
+  - action: persistent_notification.create
+    data:
+      title: "Subaru not secured"
+      message: >-
+        Doors: {{ states('binary_sensor.your_car_doors_open') }},
+        Windows: {{ states('binary_sensor.your_car_windows_open') }}.
+        Please close and lock the vehicle.
+```
 
 ### Notify on new Subaru trouble codes
 ```yaml
 alias: Subaru trouble alert
-trigger:
-  - platform: event
+triggers:
+  - trigger: event
     event_type: mysubaru_trouble
     event_data:
       event: added
-action:
-  - service: notify.mobile_app_your_phone
+actions:
+  - action: notify.mobile_app_your_phone
     data:
       title: "⚠️ {{ trigger.event.data.vehicle_name }} Trouble Detected"
       message: "{{ trigger.event.data.code }}: {{ trigger.event.data.description }}"
@@ -205,13 +223,13 @@ action:
 ### Notify when trouble codes are cleared
 ```yaml
 alias: Subaru trouble cleared
-trigger:
-  - platform: event
+triggers:
+  - trigger: event
     event_type: mysubaru_trouble
     event_data:
       event: cleared
-action:
-  - service: notify.mobile_app_your_phone
+actions:
+  - action: notify.mobile_app_your_phone
     data:
       title: "✅ {{ trigger.event.data.vehicle_name }} Trouble Cleared"
       message: "{{ trigger.event.data.code }}: {{ trigger.event.data.description }} has been resolved"
@@ -223,25 +241,21 @@ action:
 ```yaml
 alias: Subaru auto-lock after 5 minutes
 description: Automatically locks the car if it remains unlocked for 5 minutes
-trigger:
-  - platform: state
-    entity_id: lock.your_car_locks
+triggers:
+  - trigger: state
+    entity_id: lock.your_car_lock
     to: 'unlocked'
     for: '00:05:00'
-condition:
+conditions:
   # Optional: only auto-lock when at home
   - condition: state
     entity_id: device_tracker.your_car_location
     state: 'home'
-  # Optional: don't lock if engine is running
-  - condition: state
-    entity_id: sensor.your_car_engine_state
-    state: 'off'
-action:
-  - service: lock.lock
+actions:
+  - action: lock.lock
     target:
-      entity_id: lock.your_car_locks
-  - service: notify.mobile_app_your_phone
+      entity_id: lock.your_car_lock
+  - action: notify.mobile_app_your_phone
     data:
       title: "🔒 Subaru Auto-Locked"
       message: "Your car was unlocked for 5 minutes and has been automatically locked."
@@ -251,11 +265,11 @@ mode: single
 ### Log all trouble events to the logbook
 ```yaml
 alias: Log Subaru trouble
-trigger:
-  - platform: event
+triggers:
+  - trigger: event
     event_type: mysubaru_trouble
-action:
-  - service: logbook.log
+actions:
+  - action: logbook.log
     data:
       name: "{{ trigger.event.data.vehicle_name }}"
       message: "{{ trigger.event.data.event }} trouble: {{ trigger.event.data.code }}: {{ trigger.event.data.description }}"
@@ -263,17 +277,17 @@ action:
 
 ### Send Telegram notification on trouble codes
 
-The Telegram bot integration creates a notify entity for each allowed chat ID. Use `notify.send_message` with your entity:
+The Telegram bot integration creates a notify entity for each allowed chat ID. Use `notify.send_message` with your entity. To send to a topic of a group, use `telegram_bot.send_message` with `message_thread_id` instead:
 
 ```yaml
 alias: Subaru Telegram trouble alert
 description: Send a Telegram message when a new trouble code is detected
-trigger:
-  - platform: event
+triggers:
+  - trigger: event
     event_type: mysubaru_trouble
     event_data:
       event: added
-action:
+actions:
   - action: notify.send_message
     target:
       entity_id: notify.telegram_your_chat  # Replace with your Telegram notify entity
@@ -284,21 +298,19 @@ action:
         🚗 Vehicle: {{ trigger.event.data.vehicle_name }}
         🔧 Code: `{{ trigger.event.data.code }}`
         📝 Description: {{ trigger.event.data.description }}
-      data:
-        message_thread_id: 123  # Optional: send to a specific topic/thread in a group
 ```
 
 ### Send Telegram notification with location when car moves
 ```yaml
 alias: Subaru Telegram location update
 description: Send a Telegram message with car location when it moves significantly
-trigger:
-  - platform: state
+triggers:
+  - trigger: state
     entity_id: device_tracker.your_car_location
-condition:
+conditions:
   - condition: template
     value_template: "{{ trigger.from_state.state != trigger.to_state.state }}"
-action:
+actions:
   - action: telegram_bot.send_location
     data:
       latitude: "{{ state_attr('device_tracker.your_car_location', 'latitude') }}"
@@ -312,9 +324,7 @@ action:
         🚗 *{{ state_attr('device_tracker.your_car_location', 'friendly_name') }}* moved
         📍 New location: {{ states('device_tracker.your_car_location') }}
         🔋 Fuel: {{ states('sensor.your_car_fuel_level') }}%
-        📏 Odometer: {{ states('sensor.your_car_odometer') }} mi
-      data:
-        message_thread_id: 123  # Optional: send to a specific topic/thread
+        📏 Odometer: {{ states('sensor.your_car_odometer', with_unit=True) }}
 mode: single
 ```
 
@@ -322,10 +332,10 @@ mode: single
 ```yaml
 alias: Subaru daily Telegram summary
 description: Send a daily summary of your car's status via Telegram
-trigger:
-  - platform: time
+triggers:
+  - trigger: time
     at: "08:00:00"
-action:
+actions:
   - action: notify.send_message
     target:
       entity_id: notify.telegram_your_chat  # Replace with your Telegram notify entity
@@ -334,15 +344,13 @@ action:
       message: |
         *Good morning! Here's your car status:*
         
-        🔐 Locked: {{ states('lock.your_car_locks') }}
+        🔐 Locked: {{ states('lock.your_car_lock') }}
         🚪 Doors: {{ 'Open' if is_state('binary_sensor.your_car_doors_open', 'on') else 'Closed' }}
         🪟 Windows: {{ 'Open' if is_state('binary_sensor.your_car_windows_open', 'on') else 'Closed' }}
         ⛽ Fuel: {{ states('sensor.your_car_fuel_level') }}%
-        📏 Range: {{ states('sensor.your_car_range') }} mi
-        📊 Avg MPG: {{ states('sensor.your_car_avg_mpg') }}
+        📏 Range: {{ states('sensor.your_car_range', with_unit=True) }}
+        📊 Avg MPG: {{ states('sensor.your_car_average_mpg') }}
         📍 Location: {{ states('device_tracker.your_car_location') }}
-      data:
-        message_thread_id: 123  # Optional: send to a specific topic/thread
 mode: single
 ```
 
@@ -353,21 +361,17 @@ Use Home Assistant Voice PE (Assist) to ask the user if they want to lock the ca
 ```yaml
 - alias: Subaru voice lock reminder
   description: Ask user via voice assistant to lock the car if unlocked for 5 minutes
-  trigger:
-    - platform: state
-      entity_id: lock.your_car_locks
+  triggers:
+    - trigger: state
+      entity_id: lock.your_car_lock
       to: "unlocked"
       for: "00:05:00"
-  condition:
+  conditions:
     # Only prompt when at home
     - condition: state
       entity_id: device_tracker.your_car_location
       state: "home"
-    # Don't prompt if engine is running
-    - condition: state
-      entity_id: sensor.your_car_engine_state
-      state: "off"
-  action:
+  actions:
     - alias: "Ask user via Voice PE"
       action: assist_satellite.ask_question
       target:
@@ -398,7 +402,7 @@ Use Home Assistant Voice PE (Assist) to ask the user if they want to lock the ca
           sequence:
             - action: lock.lock
               target:
-                entity_id: lock.your_car_locks
+                entity_id: lock.your_car_lock
             - action: assist_satellite.announce
               target:
                 entity_id: assist_satellite.home_assistant_voice_pe
@@ -421,23 +425,23 @@ Use Home Assistant Voice PE (Assist) to ask the user if they want to lock the ca
 ```yaml
 alias: Subaru find my car
 description: Press a button in HA to flash lights and honk the horn to locate your car
-trigger:
-  - platform: event
+triggers:
+  - trigger: event
     event_type: mobile_app_notification_action
     event_data:
       action: FIND_SUBARU
-action:
-  - service: button.press
+actions:
+  - action: button.press
     target:
       entity_id: button.your_car_horn_start
-  - service: button.press
+  - action: button.press
     target:
       entity_id: button.your_car_lights_start
   - delay: "00:00:05"
-  - service: button.press
+  - action: button.press
     target:
       entity_id: button.your_car_horn_stop
-  - service: button.press
+  - action: button.press
     target:
       entity_id: button.your_car_lights_stop
 mode: single
@@ -447,15 +451,15 @@ mode: single
 ```yaml
 alias: Subaru valet mode on guest departure
 description: Turn on valet mode when a guest borrows the car
-trigger:
-  - platform: state
+triggers:
+  - trigger: state
     entity_id: input_boolean.car_loaned_to_guest
     to: "on"
-action:
-  - service: switch.turn_on
+actions:
+  - action: switch.turn_on
     target:
       entity_id: switch.your_car_valet_mode
-  - service: notify.mobile_app_your_phone
+  - action: notify.mobile_app_your_phone
     data:
       title: "🚗 Valet Mode Active"
       message: "Valet mode has been activated on your Subaru."
@@ -466,17 +470,17 @@ mode: single
 ```yaml
 alias: Subaru send work address to nav
 description: Send your work address to the vehicle navigation
-trigger:
-  - platform: time
+triggers:
+  - trigger: time
     at: "07:30:00"
-condition:
+conditions:
   - condition: state
-    entity_id: person.alex
+    entity_id: person.your_name
     state: "home"
-action:
-  - service: mysubaru.send_poi
+actions:
+  - action: mysubaru.send_poi
     data:
-      vin: "JF2ABCDE1234567890"
+      vin: "JF2ABCDE6L0000001"
       name: "Work"
       latitude: 37.7749
       longitude: -122.4194
@@ -490,34 +494,33 @@ mode: single
 ```yaml
 alias: Subaru weekly recall check
 description: Check for open recalls every Monday
-trigger:
-  - platform: time
+triggers:
+  - trigger: time
     at: "09:00:00"
-condition:
+conditions:
   - condition: time
     weekday:
       - mon
-action:
-  - service: mysubaru.get_recalls
+actions:
+  - action: mysubaru.get_recalls
     data:
-      vin: "JF2ABCDE1234567890"
-automation: []
+      vin: "JF2ABCDE6L0000001"
 ```
 
 Listen for the result event:
 
 ```yaml
 alias: Notify on open recalls
-trigger:
-  - platform: event
+triggers:
+  - trigger: event
     event_type: mysubaru_recalls
-action:
+actions:
   - condition: template
-    value_template: "{{ trigger.event.data.recalls | length > 0 }}"
-  - service: notify.mobile_app_your_phone
+    value_template: "{{ trigger.event.data.recalls | default([], true) | selectattr('status', 'eq', 'OPEN') | list | length > 0 }}"
+  - action: notify.mobile_app_your_phone
     data:
       title: "🔧 Subaru Recall Notice"
-      message: "{{ trigger.event.data.recalls | length }} open recall(s) found for your vehicle."
+      message: "{{ trigger.event.data.recalls | selectattr('status', 'eq', 'OPEN') | list | length }} open recall(s) found for your vehicle."
 ```
 
 ## Is the data current?
@@ -525,7 +528,7 @@ action:
 MySubaru only stores what the vehicle last sent, and the vehicle doesn't send its
 state every time it is locked or unlocked. The `timestamp` attribute is when the
 app fetched the data; the `Last Reported` sensor and the `reported_at` attribute
-are when the vehicle sent it.
+are when the vehicle sent it (app version 1.3.0 or newer).
 
 Press **Update Location** to make the vehicle send its current state, including
 the locks. This wakes up the vehicle and uses its battery, so avoid doing it often.
@@ -537,8 +540,10 @@ The lock is only shown as locked if all doors, the tailgate and the hood are. Th
 ## Notes
 - If `api_token` is set in the app, enter the same token when you add the integration, or later with **Reconfigure**.
 - A command that the vehicle rejects or doesn't confirm fails with an error. An automation stops there unless the action has `continue_on_error: true`.
-- App config no longer collects credentials; the config flow sends them to the websocket server during setup.
+- Your MySubaru credentials are stored in Home Assistant and sent to the app, which stores them too.
 - Entities are created dynamically as vehicles are discovered from the websocket stream.
 - Reconnects automatically every 10 seconds on connection failure.
-- Switch entities poll their initial status from the server on setup.
-- Climate profile selection is persisted across HA restarts using `RestoreEntity`.
+
+## License
+
+[MIT](LICENSE)
