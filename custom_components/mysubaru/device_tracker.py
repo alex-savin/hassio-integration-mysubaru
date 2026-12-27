@@ -51,6 +51,7 @@ class MySubaruTracker(TrackerEntity):
         self._vin = vin
         self._base_name = vehicle.get("CarNickname") or vehicle.get("CarName") or vin
         self._attr_unique_id = f"{vin}-tracker"
+        self._attr_translation_key = "location"  # used by the cards
         self._attr_name = "Location"
 
     async def async_added_to_hass(self) -> None:

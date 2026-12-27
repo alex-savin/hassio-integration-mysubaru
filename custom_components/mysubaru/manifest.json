@@ -5,6 +5,10 @@
     "@alex-savin"
   ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
   "documentation": "https://github.com/alex-savin/hassio-integration-mysubaru",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/alex-savin/hassio-integration-mysubaru/issues",
@@ -12,5 +16,5 @@
     "websockets>=15.0.1,<17"
   ],
   "single_config_entry": true,
-  "version": "1.4.0"
+  "version": "1.5.0"
 }

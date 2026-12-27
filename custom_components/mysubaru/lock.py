@@ -56,6 +56,7 @@ class MySubaruLock(LockEntity):
     def __init__(self, vin: str, vehicle: Dict[str, Any]) -> None:
         self._vin = vin
         self._attr_unique_id = f"{vin}-lock"
+        self._attr_translation_key = "lock"  # used by the cards
         self._base_name = vehicle.get("CarNickname") or vehicle.get("CarName") or vin
         self._attr_name = "Lock"
 

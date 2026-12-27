@@ -23,7 +23,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 import homeassistant.helpers.config_validation as cv
+from homeassistant.util import dt as dt_util
 
+from .cards import async_register_cards
 from .const import (
     CONF_API_TOKEN,
     CONF_DEVICE_ID,
@@ -33,6 +35,7 @@ from .const import (
     CONF_REGION,
     CONF_USERNAME,
     CONF_WS_URL,
+    DEFAULT_RUN_MINUTES,
     DOMAIN,
     LOGIN_CHECK_INTERVAL,
     RECONNECT_DELAY,
@@ -89,6 +92,25 @@ SERVICES = (
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
+def _track_engine(store: Dict[str, Any], status: Dict[str, Any]) -> None:
+    """Estimate how long a remote start lasts; MySubaru doesn't tell."""
+    if status["status"] != "finished":
+        return
+    vin = status["vin"]
+    running_until = store.setdefault("running_until", {})
+    if status["command"] == "remote_stop":
+        running_until.pop(vin, None)
+    elif status["command"] == "remote_start":
+        vehicle = store.get("vehicles", {}).get(vin, {})
+        key = store.get("selected_climate_profile", {}).get(vin)
+        profile = (vehicle.get("ClimateProfiles") or {}).get(key) or {}
+        try:
+            minutes = int(profile["runTimeMinutes"])
+        except (KeyError, TypeError, ValueError):
+            minutes = DEFAULT_RUN_MINUTES
+        running_until[vin] = dt_util.utcnow() + timedelta(minutes=minutes)
+
+
 def _update_state(hass: HomeAssistant, payload: str) -> None:
     try:
         data = json.loads(payload)
@@ -111,6 +133,7 @@ def _update_state(hass: HomeAssistant, payload: str) -> None:
         last = store.setdefault("last_command_status", {})
         if vin:
             last[vin] = status_entry
+            _track_engine(store, status_entry)
 
         hass.bus.async_fire(f"{DOMAIN}_command_status", status_entry)
         async_dispatcher_send(hass, UPDATE_SIGNAL)
@@ -275,6 +298,7 @@ async def _listen_ws(
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # YAML not supported; use config flow
+    await async_register_cards(hass)
     return True
 
 

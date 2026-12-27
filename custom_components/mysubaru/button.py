@@ -171,6 +171,7 @@ class MySubaruButton(ButtonEntity):
         self._description = description
         self._base_name = vehicle.get("CarNickname") or vehicle.get("CarName") or vin
         self._attr_unique_id = f"{vin}-{description.key}"
+        self._attr_translation_key = description.key  # used by the cards
         self._attr_name = description.name
         self._attr_icon = description.icon
 
@@ -211,12 +212,15 @@ class MySubaruButton(ButtonEntity):
     def extra_state_attributes(self):
         store: Dict[str, Any] = self.hass.data.get(DOMAIN, {})
         status = store.get("last_command_status", {}).get(self._vin, {})
-        return {
+        attrs = {
             "last_command": status.get("command"),
             "last_command_status": status.get("status"),
             "last_command_message": status.get("message"),
             "last_command_time": status.get("time"),
         }
+        if self._description.key == "remote_start":
+            attrs["running_until"] = store.get("running_until", {}).get(self._vin)
+        return attrs
 
     @property
     def device_info(self):

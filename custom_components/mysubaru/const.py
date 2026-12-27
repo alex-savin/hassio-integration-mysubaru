@@ -17,3 +17,5 @@ CONF_REGION = "region"
 CONF_API_TOKEN = "api_token"
 DEFAULT_REGION = "USA"
 DEFAULT_DEVICE_NAME = "Home Assistant"
+# How long a remote start lasts if its climate preset doesn't say.
+DEFAULT_RUN_MINUTES = 10

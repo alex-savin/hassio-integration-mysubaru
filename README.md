@@ -117,6 +117,31 @@ If MySubaru warns that it is about to lock your account, check the password in t
 
 Only the state of Valet Mode is read from MySubaru, once at startup. The other switches start as `off`, and then show the last command that you sent from Home Assistant.
 
+## Dashboard cards
+
+<img alt="The car card in the light and the dark theme, and the compact card" src="assets/cards.png" width="720">
+
+The integration brings two cards, with nothing else to install. Edit a dashboard, add a card, search for "MySubaru" in the list of cards, and choose your car. If the cards aren't in the list after an update, reload the page.
+
+| Card | Shows |
+|------|-------|
+| MySubaru car (`custom:mysubaru-car-card`) | The car from above with everything that is open, the tire pressures, fuel or battery, range, and when the car last reported. Buttons for lock, remote start, location and lights |
+| MySubaru compact (`custom:mysubaru-compact-card`) | One row with what matters most right now, and buttons for lock and remote start |
+
+- **Unlock** and **Start** need a second tap within four seconds, so that a stray tap doesn't open or start the car.
+- **Start** uses the preset selected in Climate Profile. MySubaru doesn't tell whether the engine is still running, so the time left is an estimate. It only covers starts from this Home Assistant.
+- The round arrow does the same as **Update Location**: it wakes up the car, so don't use it all the time.
+- The cards are in English only.
+
+Both cards have the same options:
+
+| Option | Description |
+|--------|-------------|
+| `device_id` | The car. Without it, the card shows the first one |
+| `name` | A name to show instead of the device's |
+
+The theme variable `mysubaru-accent` changes the color of the buttons and bars.
+
 ## Services
 
 Parameterized commands and data queries are available as services (actions) under `mysubaru.*`. All of them except `refresh_vehicles` need the `vin` of the vehicle, which is an attribute of the entities:
@@ -546,7 +571,7 @@ Press **Update Location** to make the vehicle send its current state, including
 the locks. This wakes up the vehicle and uses its battery, so avoid doing it often.
 The app also does it at its `location_poll_interval_seconds`.
 
-The lock is only shown as locked if all doors, the tailgate and the hood are. The
+The lock is only shown as locked if all doors and the tailgate are. The
 `door_*` attributes tell which one is unlocked.
 
 If the app can't be reached for more than a minute, the entities become unavailable
