@@ -50,6 +50,7 @@ class MySubaruClimateProfileSelect(SelectEntity, RestoreEntity):
         self._vin = vin
         self._base_name = vehicle.get("CarNickname") or vehicle.get("CarName") or vin
         self._attr_unique_id = f"{vin}-climate-profile"
+        self._attr_translation_key = "climate_profile"  # used by the cards
         self._attr_name = "Climate Profile"
         self._name_to_key: Dict[str, str] = {}
         self._key_to_name: Dict[str, str] = {}

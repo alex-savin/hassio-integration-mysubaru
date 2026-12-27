@@ -103,6 +103,7 @@ class MySubaruSwitch(SwitchEntity):
         self._description = description
         self._base_name = vehicle.get("CarNickname") or vehicle.get("CarName") or vin
         self._attr_unique_id = f"{vin}-{description.key}"
+        self._attr_translation_key = description.key  # used by the cards
         self._attr_name = description.name
         self._attr_is_on = False
 
