@@ -2,25 +2,115 @@
   "config": {
     "step": {
       "user": {
-        "title": "MySubaru Websocket",
-        "description": "MySubaru websocketアドオンに接続し、MySubaruの認証情報を入力してください。",
+        "title": "MySubaru",
+        "description": "スマートフォンの MySubaru アプリで使用しているアカウントでサインインしてください。",
         "data": {
-          "ws_url": "Websocket URL",
-          "username": "MySubaruユーザー名（メールアドレス）",
-          "password": "MySubaruパスワード",
-          "pin": "セキュリティPIN",
-          "device_id": "デバイスID",
-          "device_name": "デバイス名",
-          "region": "地域（USA/CAN）"
+          "username": "メールアドレス",
+          "password": "パスワード",
+          "pin": "PIN",
+          "region": "国"
+        },
+        "data_description": {
+          "pin": "MySubaru アカウントの 4 桁の PIN です。車の施錠、解錠、始動に必要です。"
+        },
+        "sections": {
+          "advanced": {
+            "name": "詳細設定",
+            "description": "アプリが自動的に見つからない場合にのみ必要です。",
+            "data": {
+              "ws_url": "アプリのアドレス",
+              "api_token": "API トークン",
+              "device_name": "デバイス名",
+              "device_id": "デバイス ID"
+            },
+            "data_description": {
+              "api_token": "アプリで api_token オプションを設定している場合のみ入力してください。",
+              "device_name": "MySubaru アカウントのデバイス一覧に表示される Home Assistant の名前です。",
+              "device_id": "新しい ID を取得するには空のままにしてください。"
+            }
+          }
+        }
+      },
+      "contact": {
+        "title": "確認コード",
+        "description": "MySubaru はコードでこのインストールを確認します。続行するとコードが送信されます。",
+        "data": {
+          "contact": "コードの送信先"
         }
       },
       "verify": {
-        "title": "デバイスの確認",
-        "description": "登録された連絡先に送信された6桁の確認コードを入力してください。",
+        "title": "コードを入力",
+        "description": "MySubaru から 6 桁のコードが送信されました。届くまで数分かかることがあります。",
         "data": {
-          "code": "確認コード"
+          "code": "確認コード",
+          "resend": "新しいコードを送信"
+        }
+      },
+      "reauth_confirm": {
+        "title": "再度サインイン",
+        "description": "MySubaru が {username} のサインインを受け付けませんでした。現在のパスワードを入力してください。",
+        "data": {
+          "password": "パスワード"
+        }
+      },
+      "reauth_pin": {
+        "title": "PIN を確認",
+        "description": "MySubaru が {username} の PIN を受け付けませんでした。現在の PIN を入力してください。",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "MySubaru",
+        "description": "何を変更しますか？",
+        "menu_options": {
+          "account": "MySubaru アカウント",
+          "connection": "アプリへの接続"
+        }
+      },
+      "account": {
+        "title": "MySubaru アカウント",
+        "description": "変更しない場合は、パスワードまたは PIN を空のままにしてください。",
+        "data": {
+          "username": "メールアドレス",
+          "password": "パスワード",
+          "pin": "PIN",
+          "region": "国"
+        }
+      },
+      "connection": {
+        "title": "アプリへの接続",
+        "data": {
+          "ws_url": "アプリのアドレス",
+          "api_token": "API トークン"
+        },
+        "data_description": {
+          "api_token": "アプリで api_token オプションを設定している場合のみ入力してください。"
         }
       }
+    },
+    "error": {
+      "account_locked": "失敗が多すぎたため、MySubaru がアカウントをロックしました。MySubaru アプリまたはウェブサイトでロックを解除してから、もう一度お試しください。",
+      "cannot_connect": "アプリに接続できません。アプリが実行中で、アドレスが正しいことを確認してください。",
+      "code_expired": "このコードは無効になりました。新しいコードを請求してください。",
+      "invalid_account": "MySubaru にこのアカウントが見つかりません。メールアドレスと国を確認してください。",
+      "invalid_api_token": "アプリが API トークンを受け付けませんでした。",
+      "invalid_auth": "メールアドレスまたはパスワードが間違っています。",
+      "invalid_code": "コードが間違っています。メッセージに記載された 6 桁の数字を入力してください。",
+      "invalid_pin": "PIN が間違っています。MySubaru アプリで使用している 4 桁の数字を入力してください。",
+      "login_failed": "サインインに失敗しました。詳細はアプリのログにあります。",
+      "mysubaru_unavailable": "現在 MySubaru に接続できません。後でもう一度お試しください。",
+      "no_vehicles": "この MySubaru アカウントには車がありません。",
+      "password_warning": "パスワードが間違っています。もう一度失敗すると、MySubaru がアカウントをロックする可能性があります。先にスマートフォンの MySubaru アプリでパスワードを確認してください。",
+      "recently_rejected": "MySubaru は 1 時間以内にこのパスワードを拒否しました。アカウントのロックを防ぐため、再送信しませんでした。",
+      "too_many_attempts": "試行回数が多すぎます。しばらく待ってから、もう一度お試しください。"
+    },
+    "abort": {
+      "already_configured": "この統合はすでに設定されています。",
+      "already_in_progress": "設定はすでに進行中です。",
+      "single_instance_allowed": "この統合はすでに設定されています。",
+      "reauth_successful": "変更を保存しました。",
+      "reconfigure_successful": "変更を保存しました。"
     }
   }
 }

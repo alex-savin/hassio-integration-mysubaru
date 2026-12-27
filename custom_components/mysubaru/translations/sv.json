@@ -2,25 +2,115 @@
   "config": {
     "step": {
       "user": {
-        "title": "MySubaru Websocket",
-        "description": "Anslut till MySubaru websocket-tillägget och ange dina MySubaru-uppgifter.",
+        "title": "MySubaru",
+        "description": "Logga in med kontot som du använder i MySubaru-appen på din telefon.",
         "data": {
-          "ws_url": "Websocket-URL",
-          "username": "MySubaru-användarnamn (e-post)",
-          "password": "MySubaru-lösenord",
-          "pin": "Säkerhets-PIN",
-          "device_id": "Enhets-ID",
-          "device_name": "Enhetsnamn",
-          "region": "Region (USA/CAN)"
+          "username": "E-post",
+          "password": "Lösenord",
+          "pin": "PIN",
+          "region": "Land"
+        },
+        "data_description": {
+          "pin": "Den 4-siffriga PIN-koden till ditt MySubaru-konto. Den behövs för att låsa, låsa upp och starta bilen."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avancerat",
+            "description": "Behövs bara om appen inte hittas automatiskt.",
+            "data": {
+              "ws_url": "Appens adress",
+              "api_token": "API-token",
+              "device_name": "Enhetsnamn",
+              "device_id": "Enhets-ID"
+            },
+            "data_description": {
+              "api_token": "Bara om alternativet api_token är inställt i appen.",
+              "device_name": "Namnet på Home Assistant i enhetslistan för ditt MySubaru-konto.",
+              "device_id": "Lämna tomt för att få ett nytt."
+            }
+          }
+        }
+      },
+      "contact": {
+        "title": "Verifieringskod",
+        "description": "MySubaru vill verifiera den här installationen med en kod. Koden skickas när du fortsätter.",
+        "data": {
+          "contact": "Skicka koden till"
         }
       },
       "verify": {
-        "title": "Verifiera enhet",
-        "description": "Ange den 6-siffriga verifieringskoden som skickades till din registrerade kontakt.",
+        "title": "Ange koden",
+        "description": "MySubaru har skickat en 6-siffrig kod till dig. Det kan ta några minuter innan den kommer.",
         "data": {
-          "code": "Verifieringskod"
+          "code": "Verifieringskod",
+          "resend": "Skicka en ny kod"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Logga in igen",
+        "description": "MySubaru godkände inte inloggningen för {username}. Ange det nuvarande lösenordet.",
+        "data": {
+          "password": "Lösenord"
+        }
+      },
+      "reauth_pin": {
+        "title": "Kontrollera PIN-koden",
+        "description": "MySubaru godkände inte PIN-koden för {username}. Ange den nuvarande PIN-koden.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "MySubaru",
+        "description": "Vad vill du ändra?",
+        "menu_options": {
+          "account": "MySubaru-konto",
+          "connection": "Anslutning till appen"
+        }
+      },
+      "account": {
+        "title": "MySubaru-konto",
+        "description": "Lämna lösenordet eller PIN-koden tomt för att behålla det.",
+        "data": {
+          "username": "E-post",
+          "password": "Lösenord",
+          "pin": "PIN",
+          "region": "Land"
+        }
+      },
+      "connection": {
+        "title": "Anslutning till appen",
+        "data": {
+          "ws_url": "Appens adress",
+          "api_token": "API-token"
+        },
+        "data_description": {
+          "api_token": "Bara om alternativet api_token är inställt i appen."
         }
       }
+    },
+    "error": {
+      "account_locked": "MySubaru har låst kontot efter för många misslyckade försök. Lås upp det i MySubaru-appen eller på webbplatsen och försök sedan igen.",
+      "cannot_connect": "Det går inte att nå appen. Kontrollera att den körs och att adressen är rätt.",
+      "code_expired": "Koden är inte längre giltig. Begär en ny.",
+      "invalid_account": "MySubaru känner inte till det här kontot. Kontrollera e-postadressen och landet.",
+      "invalid_api_token": "Appen godkände inte API-token.",
+      "invalid_auth": "E-postadressen eller lösenordet är fel.",
+      "invalid_code": "Koden är fel. Ange de 6 siffrorna från meddelandet.",
+      "invalid_pin": "PIN-koden är fel. Ange de 4 siffror som du använder i MySubaru-appen.",
+      "login_failed": "Inloggningen misslyckades. Appens logg innehåller mer information.",
+      "mysubaru_unavailable": "Det går inte att nå MySubaru just nu. Försök igen senare.",
+      "no_vehicles": "Det finns ingen bil i det här MySubaru-kontot.",
+      "password_warning": "Lösenordet är fel, och MySubaru kan låsa kontot efter ännu ett misslyckat försök. Kontrollera först lösenordet i MySubaru-appen på din telefon.",
+      "recently_rejected": "MySubaru nekade det här lösenordet för mindre än en timme sedan. Det skickades inte igen, för att kontot inte ska låsas.",
+      "too_many_attempts": "För många försök. Vänta en stund och försök sedan igen."
+    },
+    "abort": {
+      "already_configured": "Integrationen är redan konfigurerad.",
+      "already_in_progress": "Konfigurationen pågår redan.",
+      "single_instance_allowed": "Integrationen är redan konfigurerad.",
+      "reauth_successful": "Ändringarna har sparats.",
+      "reconfigure_successful": "Ändringarna har sparats."
     }
   }
 }

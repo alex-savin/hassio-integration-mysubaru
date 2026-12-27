@@ -2,25 +2,115 @@
   "config": {
     "step": {
       "user": {
-        "title": "MySubaru Websocket",
-        "description": "Conecte-se ao complemento websocket MySubaru e forneça suas credenciais MySubaru.",
+        "title": "MySubaru",
+        "description": "Entre com a conta que você usa no aplicativo MySubaru do seu celular.",
         "data": {
-          "ws_url": "URL do Websocket",
-          "username": "Nome de usuário MySubaru (email)",
-          "password": "Senha MySubaru",
-          "pin": "PIN de segurança",
-          "device_id": "ID do dispositivo",
-          "device_name": "Nome do dispositivo",
-          "region": "Região (EUA/CAN)"
+          "username": "E-mail",
+          "password": "Senha",
+          "pin": "PIN",
+          "region": "País"
+        },
+        "data_description": {
+          "pin": "O PIN de 4 dígitos da sua conta MySubaru. Ele é necessário para trancar, destrancar e dar partida no carro."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avançado",
+            "description": "Só é necessário se o aplicativo não for encontrado automaticamente.",
+            "data": {
+              "ws_url": "Endereço do aplicativo",
+              "api_token": "Token da API",
+              "device_name": "Nome do dispositivo",
+              "device_id": "ID do dispositivo"
+            },
+            "data_description": {
+              "api_token": "Somente se a opção api_token estiver definida no aplicativo.",
+              "device_name": "O nome do Home Assistant na lista de dispositivos da sua conta MySubaru.",
+              "device_id": "Deixe vazio para obter um novo."
+            }
+          }
+        }
+      },
+      "contact": {
+        "title": "Código de verificação",
+        "description": "O MySubaru quer verificar esta instalação com um código. O código é enviado quando você continua.",
+        "data": {
+          "contact": "Enviar o código para"
         }
       },
       "verify": {
-        "title": "Verificar dispositivo",
-        "description": "Digite o código de verificação de 6 dígitos enviado para seu contato registrado.",
+        "title": "Digite o código",
+        "description": "O MySubaru enviou um código de 6 dígitos para você. Ele pode levar alguns minutos para chegar.",
         "data": {
-          "code": "Código de verificação"
+          "code": "Código de verificação",
+          "resend": "Enviar um novo código"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Entrar novamente",
+        "description": "O MySubaru não aceitou o login de {username}. Digite a senha atual.",
+        "data": {
+          "password": "Senha"
+        }
+      },
+      "reauth_pin": {
+        "title": "Verifique o PIN",
+        "description": "O MySubaru não aceitou o PIN de {username}. Digite o PIN atual.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "MySubaru",
+        "description": "O que você quer alterar?",
+        "menu_options": {
+          "account": "Conta MySubaru",
+          "connection": "Conexão com o aplicativo"
+        }
+      },
+      "account": {
+        "title": "Conta MySubaru",
+        "description": "Deixe a senha ou o PIN vazios para mantê-los.",
+        "data": {
+          "username": "E-mail",
+          "password": "Senha",
+          "pin": "PIN",
+          "region": "País"
+        }
+      },
+      "connection": {
+        "title": "Conexão com o aplicativo",
+        "data": {
+          "ws_url": "Endereço do aplicativo",
+          "api_token": "Token da API"
+        },
+        "data_description": {
+          "api_token": "Somente se a opção api_token estiver definida no aplicativo."
         }
       }
+    },
+    "error": {
+      "account_locked": "O MySubaru bloqueou a conta após muitas tentativas malsucedidas. Desbloqueie-a no aplicativo MySubaru ou no site e tente novamente.",
+      "cannot_connect": "Não foi possível acessar o aplicativo. Verifique se ele está em execução e se o endereço está correto.",
+      "code_expired": "Este código não é mais válido. Peça um novo.",
+      "invalid_account": "O MySubaru não conhece esta conta. Verifique o e-mail e o país.",
+      "invalid_api_token": "O aplicativo não aceitou o token da API.",
+      "invalid_auth": "O e-mail ou a senha está incorreto.",
+      "invalid_code": "Este código está incorreto. Digite os 6 dígitos da mensagem.",
+      "invalid_pin": "O PIN está incorreto. Digite os 4 dígitos que você usa no aplicativo MySubaru.",
+      "login_failed": "O login falhou. O registro do aplicativo tem os detalhes.",
+      "mysubaru_unavailable": "Não foi possível acessar o MySubaru agora. Tente novamente mais tarde.",
+      "no_vehicles": "Não há nenhum carro nesta conta MySubaru.",
+      "password_warning": "A senha está incorreta e o MySubaru pode bloquear a conta após outra tentativa malsucedida. Verifique primeiro a senha no aplicativo MySubaru do seu celular.",
+      "recently_rejected": "O MySubaru rejeitou esta senha há menos de uma hora. Ela não foi enviada novamente, para evitar o bloqueio da conta.",
+      "too_many_attempts": "Muitas tentativas. Aguarde um pouco e tente novamente."
+    },
+    "abort": {
+      "already_configured": "A integração já está configurada.",
+      "already_in_progress": "A configuração já está em andamento.",
+      "single_instance_allowed": "A integração já está configurada.",
+      "reauth_successful": "As alterações foram salvas.",
+      "reconfigure_successful": "As alterações foram salvas."
     }
   }
 }

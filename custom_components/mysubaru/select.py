@@ -5,21 +5,21 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
+from .helpers import get_vehicle
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
+    entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
 ) -> None:
     added: set[str] = set()
 
@@ -37,13 +37,9 @@ async def async_setup_platform(
             async_add_entities(new_entities)
 
     _maybe_add_entities()
-    async_dispatcher_connect(hass, UPDATE_SIGNAL, _maybe_add_entities)
-
-
-async def async_setup_entry(
-    hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback
-) -> None:
-    await async_setup_platform(hass, {}, async_add_entities, None)
+    entry.async_on_unload(
+        async_dispatcher_connect(hass, UPDATE_SIGNAL, _maybe_add_entities)
+    )
 
 
 class MySubaruClimateProfileSelect(SelectEntity, RestoreEntity):
@@ -74,7 +70,7 @@ class MySubaruClimateProfileSelect(SelectEntity, RestoreEntity):
     @callback
     def _handle_update(self) -> None:
         store: Dict[str, Any] = self.hass.data.get(DOMAIN, {})
-        vehicle = store.get("vehicles", {}).get(self._vin)
+        vehicle = get_vehicle(store, self._vin)
         if vehicle is None:
             self._attr_available = False
             self.async_write_ha_state()
@@ -90,7 +86,10 @@ class MySubaruClimateProfileSelect(SelectEntity, RestoreEntity):
             base_name = profile.get("name") or key
             preset_type = profile.get("presetType")
             type_label = None
-            if preset_type == "subaruPreset":
+            if key.startswith("quick_"):
+                # A copy of the preset that the app's quick start button uses
+                type_label = "Quick Start"
+            elif preset_type == "subaruPreset":
                 type_label = "Subaru Preset"
             elif preset_type == "userPreset":
                 type_label = "User Preset"
@@ -102,7 +101,7 @@ class MySubaruClimateProfileSelect(SelectEntity, RestoreEntity):
             name_to_key[label] = key
             key_to_name[key] = label
 
-            if preset_type == "userPreset":
+            if preset_type == "userPreset" and not key.startswith("quick_"):
                 user_presets.append(label)
 
         options.sort()

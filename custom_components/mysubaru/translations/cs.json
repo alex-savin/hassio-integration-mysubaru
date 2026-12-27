@@ -2,25 +2,115 @@
   "config": {
     "step": {
       "user": {
-        "title": "MySubaru Websocket",
-        "description": "Připojte se k doplňku MySubaru websocket a zadejte přihlašovací údaje MySubaru.",
+        "title": "MySubaru",
+        "description": "Přihlaste se účtem, který používáte v aplikaci MySubaru v telefonu.",
         "data": {
-          "ws_url": "URL Websocket",
-          "username": "Uživatelské jméno MySubaru (email)",
-          "password": "Heslo MySubaru",
-          "pin": "Bezpečnostní PIN",
-          "device_id": "ID zařízení",
-          "device_name": "Název zařízení",
-          "region": "Region (USA/CAN)"
+          "username": "E-mail",
+          "password": "Heslo",
+          "pin": "PIN",
+          "region": "Země"
+        },
+        "data_description": {
+          "pin": "Čtyřmístný PIN vašeho účtu MySubaru. Je potřeba k zamykání, odemykání a startování auta."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Pokročilé",
+            "description": "Potřebné jen tehdy, když se aplikace nenajde sama.",
+            "data": {
+              "ws_url": "Adresa aplikace",
+              "api_token": "Token API",
+              "device_name": "Název zařízení",
+              "device_id": "ID zařízení"
+            },
+            "data_description": {
+              "api_token": "Jen pokud je v aplikaci nastavena volba api_token.",
+              "device_name": "Název Home Assistanta v seznamu zařízení vašeho účtu MySubaru.",
+              "device_id": "Nechte prázdné, chcete-li získat nové."
+            }
+          }
+        }
+      },
+      "contact": {
+        "title": "Ověřovací kód",
+        "description": "MySubaru chce tuto instalaci ověřit kódem. Kód se odešle, jakmile budete pokračovat.",
+        "data": {
+          "contact": "Odeslat kód na"
         }
       },
       "verify": {
-        "title": "Ověřit zařízení",
-        "description": "Zadejte 6místný ověřovací kód zaslaný na váš registrovaný kontakt.",
+        "title": "Zadejte kód",
+        "description": "MySubaru vám poslalo šestimístný kód. Může trvat několik minut, než dorazí.",
         "data": {
-          "code": "Ověřovací kód"
+          "code": "Ověřovací kód",
+          "resend": "Poslat nový kód"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Přihlaste se znovu",
+        "description": "MySubaru nepřijalo přihlášení uživatele {username}. Zadejte současné heslo.",
+        "data": {
+          "password": "Heslo"
+        }
+      },
+      "reauth_pin": {
+        "title": "Zkontrolujte PIN",
+        "description": "MySubaru nepřijalo PIN uživatele {username}. Zadejte současný PIN.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "MySubaru",
+        "description": "Co chcete změnit?",
+        "menu_options": {
+          "account": "Účet MySubaru",
+          "connection": "Připojení k aplikaci"
+        }
+      },
+      "account": {
+        "title": "Účet MySubaru",
+        "description": "Chcete-li heslo nebo PIN ponechat, nechte pole prázdné.",
+        "data": {
+          "username": "E-mail",
+          "password": "Heslo",
+          "pin": "PIN",
+          "region": "Země"
+        }
+      },
+      "connection": {
+        "title": "Připojení k aplikaci",
+        "data": {
+          "ws_url": "Adresa aplikace",
+          "api_token": "Token API"
+        },
+        "data_description": {
+          "api_token": "Jen pokud je v aplikaci nastavena volba api_token."
         }
       }
+    },
+    "error": {
+      "account_locked": "MySubaru účet po příliš mnoha neúspěšných pokusech uzamklo. Odemkněte jej v aplikaci MySubaru nebo na jejím webu a zkuste to znovu.",
+      "cannot_connect": "Aplikace je nedostupná. Zkontrolujte, zda běží a zda je adresa správná.",
+      "code_expired": "Tento kód už neplatí. Vyžádejte si nový.",
+      "invalid_account": "MySubaru tento účet nezná. Zkontrolujte e-mail a zemi.",
+      "invalid_api_token": "Aplikace nepřijala token API.",
+      "invalid_auth": "E-mail nebo heslo je nesprávné.",
+      "invalid_code": "Tento kód je nesprávný. Zadejte 6 číslic ze zprávy.",
+      "invalid_pin": "PIN je nesprávný. Zadejte 4 číslice, které používáte v aplikaci MySubaru.",
+      "login_failed": "Přihlášení se nezdařilo. Podrobnosti jsou v protokolu aplikace.",
+      "mysubaru_unavailable": "MySubaru je teď nedostupné. Zkuste to později.",
+      "no_vehicles": "V tomto účtu MySubaru není žádné auto.",
+      "password_warning": "Heslo je nesprávné a MySubaru může účet po dalším neúspěšném pokusu uzamknout. Nejdřív heslo ověřte v aplikaci MySubaru v telefonu.",
+      "recently_rejected": "MySubaru toto heslo odmítlo před méně než hodinou. Znovu se neodeslalo, aby se účet neuzamkl.",
+      "too_many_attempts": "Příliš mnoho pokusů. Chvíli počkejte a zkuste to znovu."
+    },
+    "abort": {
+      "already_configured": "Integrace je už nastavena.",
+      "already_in_progress": "Nastavení už probíhá.",
+      "single_instance_allowed": "Integrace je už nastavena.",
+      "reauth_successful": "Změny byly uloženy.",
+      "reconfigure_successful": "Změny byly uloženy."
     }
   }
 }

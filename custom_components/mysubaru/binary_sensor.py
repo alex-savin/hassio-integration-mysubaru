@@ -9,15 +9,15 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
-from .helpers import get_door_lock_states, get_lock_status, get_reported_at
+from .helpers import get_door_lock_states, get_lock_status, get_reported_at, get_vehicle
 
 
 @dataclass
@@ -87,11 +87,10 @@ BINARY_SENSOR_DESCRIPTIONS = [
 ]
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
+    entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
 ) -> None:
     added: set[str] = set()
 
@@ -110,13 +109,9 @@ async def async_setup_platform(
             async_add_entities(new_entities)
 
     _maybe_add_entities()
-    async_dispatcher_connect(hass, UPDATE_SIGNAL, _maybe_add_entities)
-
-
-async def async_setup_entry(
-    hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback
-) -> None:
-    await async_setup_platform(hass, {}, async_add_entities, None)
+    entry.async_on_unload(
+        async_dispatcher_connect(hass, UPDATE_SIGNAL, _maybe_add_entities)
+    )
 
 
 class MySubaruBinarySensor(BinarySensorEntity):
@@ -144,7 +139,7 @@ class MySubaruBinarySensor(BinarySensorEntity):
     @callback
     def _handle_update(self) -> None:
         store: Dict[str, Any] = self.hass.data.get(DOMAIN, {})
-        vehicle = store.get("vehicles", {}).get(self._vin)
+        vehicle = get_vehicle(store, self._vin)
         if vehicle is None:
             self._attr_available = False
             self.async_write_ha_state()

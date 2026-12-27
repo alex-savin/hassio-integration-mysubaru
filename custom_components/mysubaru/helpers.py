@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+import json
+import re
 from typing import Any, Dict
 
 import aiohttp
@@ -26,6 +28,88 @@ def auth_headers(api_token: str | None) -> Dict[str, str]:
     return {"Authorization": f"Bearer {api_token}"} if api_token else {}
 
 
+class AppError(HomeAssistantError):
+    """A request to the app failed. ``reason`` is a stable key for the cause."""
+
+    def __init__(self, message: str, reason: str = "") -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+def normalize_ws_url(url: str) -> str:
+    """Complete an address such as ``http://host:8080`` to the websocket URL."""
+    url = re.sub(r"^http", "ws", url.strip().rstrip("/"))
+    if "://" not in url:
+        url = f"ws://{url}"
+    return url if url.endswith("/ws") else f"{url}/ws"
+
+
+def http_base(ws_url: str) -> str:
+    """Return the base of the app's HTTP endpoints."""
+    return re.sub(r"^ws", "http", ws_url).rsplit("/", 1)[0]
+
+
+def _parse_error(body: str) -> tuple[str, str]:
+    """Return the message and the reason of a failed request.
+
+    Login endpoints of app 1.5.0 and newer answer with JSON, others with text.
+    """
+    try:
+        data = json.loads(body)
+        return str(data["error"]), str(data.get("reason") or "")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return body.strip() or "unknown error", ""
+
+
+async def async_app_request(
+    hass: HomeAssistant,
+    url: str,
+    *,
+    method: str = "post",
+    payload: Any = None,
+    api_token: str | None = None,
+    error_context: str = "Request",
+    timeout: float = HTTP_TIMEOUT,
+) -> Dict[str, Any]:
+    """Call the app using Home Assistant's shared aiohttp session.
+
+    Returns the parsed JSON body, or an empty dict when the body is empty or
+    not valid JSON. Raises ``AppError`` on timeout, transport error, or any HTTP
+    status >= 400.
+    """
+    session = async_get_clientsession(hass)
+    try:
+        async with asyncio.timeout(timeout):
+            async with session.request(
+                method, url, json=payload, headers=auth_headers(api_token)
+            ) as resp:
+                if resp.status == 401:
+                    raise AppError(
+                        f"{error_context} failed: the MySubaru app did not accept the "
+                        "API token; reconfigure the integration with the app's "
+                        "api_token",
+                        "invalid_api_token",
+                    )
+                if resp.status >= 400:
+                    message, reason = _parse_error(await resp.text())
+                    raise AppError(
+                        f"{error_context} failed ({resp.status}): {message}", reason
+                    )
+                try:
+                    data = await resp.json(content_type=None)
+                except ValueError:
+                    return {}
+                return {} if data is None else data
+    except TimeoutError as err:
+        # The app answers at once, unless it waits for MySubaru.
+        raise AppError(
+            f"{error_context} timed out after {timeout}s",
+            "cannot_connect" if method == "get" else "mysubaru_unavailable",
+        ) from err
+    except (aiohttp.ClientError, ValueError) as err:
+        raise AppError(f"{error_context} failed: {err}", "cannot_connect") from err
+
+
 async def async_api_call(
     hass: HomeAssistant,
     url: str,
@@ -35,40 +119,16 @@ async def async_api_call(
     error_context: str = "Request",
     timeout: float = HTTP_TIMEOUT,
 ) -> Dict[str, Any]:
-    """Call the MySubaru bridge using Home Assistant's shared aiohttp session.
-
-    Returns the parsed JSON body, or an empty dict when the body is empty or
-    not valid JSON. Raises ``HomeAssistantError`` on timeout, transport error,
-    or any HTTP status >= 400.
-    """
-    session = async_get_clientsession(hass)
-    headers = auth_headers(hass.data.get(DOMAIN, {}).get(CONF_API_TOKEN))
-    try:
-        async with asyncio.timeout(timeout):
-            if method == "get":
-                resp = await session.get(url, headers=headers)
-            elif payload is not None:
-                resp = await session.post(url, json=payload, headers=headers)
-            else:
-                resp = await session.post(url, headers=headers)
-            if resp.status == 401:
-                raise HomeAssistantError(
-                    f"{error_context} failed: the MySubaru app did not accept the API "
-                    "token; reconfigure the integration with the app's api_token"
-                )
-            if resp.status >= 400:
-                detail = await resp.text()
-                raise HomeAssistantError(
-                    f"{error_context} failed ({resp.status}): {detail or 'unknown error'}"
-                )
-            try:
-                return await resp.json(content_type=None)
-            except ValueError:
-                return {}
-    except TimeoutError as err:
-        raise HomeAssistantError(f"{error_context} timed out after {timeout}s") from err
-    except aiohttp.ClientError as err:
-        raise HomeAssistantError(f"{error_context} failed: {err}") from err
+    """Call the app with the API token of the config entry."""
+    return await async_app_request(
+        hass,
+        url,
+        method=method,
+        payload=payload,
+        api_token=hass.data.get(DOMAIN, {}).get(CONF_API_TOKEN),
+        error_context=error_context,
+        timeout=timeout,
+    )
 
 
 async def async_command(
@@ -102,6 +162,17 @@ async def async_command(
             f"{error_context}: no confirmation from the vehicle yet; "
             "it may still carry it out"
         )
+
+
+def get_vehicle(store: Dict[str, Any], vin: str) -> Dict[str, Any] | None:
+    """Return the current data of a vehicle.
+
+    None if there is none, also when the connection to the app was lost, so that
+    entities don't show old values as if they were current.
+    """
+    if store.get("stale"):
+        return None
+    return store.get("vehicles", {}).get(vin)
 
 
 def get_reported_at(vehicle: Dict[str, Any]) -> datetime | None:
