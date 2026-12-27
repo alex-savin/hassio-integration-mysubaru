@@ -13,7 +13,7 @@ Home Assistant integration that connects to the MySubaru Websocket App, receives
 ## Prerequisites
 
 - Home Assistant 2024.11 or newer
-- The **[MySubaru Websocket app](https://github.com/alex-savin/hassio-apps/tree/main/mysubaru-ws)**, version 1.3.0 or newer recommended. Apps were called add-ons before Home Assistant 2026.2, and need Home Assistant OS or a supervised installation.
+- The **[MySubaru Websocket app](https://github.com/alex-savin/hassio-apps/tree/main/mysubaru-ws)**, version 1.5.0 or newer recommended. Apps were called add-ons before Home Assistant 2026.2, and need Home Assistant OS or a supervised installation.
 - A MySubaru account with an active subscription, and its PIN
 
 The app logs in to MySubaru and provides the state of your vehicles over a websocket. This integration connects to it and creates the entities.
@@ -46,19 +46,31 @@ The app needs no configuration: your MySubaru credentials are entered in the int
 
 ## Configuration
 
-Go to **Settings → Devices & services → Add integration**, and search for **MySubaru Websocket**.
+Home Assistant finds the app by itself (app version 1.5.0 or newer): go to **Settings → Devices & services**, and add the discovered **MySubaru Websocket**. If it isn't there, click **Add integration** and search for it.
 
 | Field | Description |
 |-------|-------------|
-| Websocket URL | Keep the default, `ws://a06ed963-mysubaru-ws:8080/ws`, if the app runs on the same Home Assistant. For another host, see the port configuration in the app documentation |
-| Username, password, PIN | Those of your MySubaru account |
-| Device ID, device name | How MySubaru identifies this installation. Keep the generated ID; a new ID has to be verified again |
-| Region | `USA` or `CAN` |
+| Email, password, PIN | Those of your MySubaru account |
+| Country | United States or Canada |
+
+The section **Advanced** is usually not needed:
+
+| Field | Description |
+|-------|-------------|
+| App address | The default, `ws://a06ed963-mysubaru-ws:8080/ws`, is right if the app runs on the same Home Assistant. For another host, see the port configuration in the app documentation |
 | API token | Only if `api_token` is set in the app |
+| Device name | The name of this installation in the device list of your MySubaru account |
+| Device ID | How MySubaru recognizes this installation. Leave it empty to get a new one, which has to be verified with a code |
 
-If MySubaru doesn't know the device yet, it sends you a verification code, which you enter in the next step. The entities appear once the app has loaded your vehicles.
+If MySubaru doesn't know this installation yet, it wants a verification code. Choose whether you get it by email or text message, and enter it in the next step. You can also request a new code there. The entities appear once the app has loaded your vehicles.
 
-To change the websocket URL or the API token later, use **Reconfigure**. To change the MySubaru credentials, remove the integration and add it again.
+### Signing in again
+
+If you change your MySubaru password or PIN, or if MySubaru wants a new verification code, Home Assistant asks you to sign in again, and only for what is missing. Your entities and automations stay as they are.
+
+To change the account, the app address or the API token yourself, use **Reconfigure**.
+
+If MySubaru warns that it is about to lock your account, check the password in the MySubaru app on your phone before you try again.
 
 ## Entities (per vehicle)
 
@@ -85,7 +97,7 @@ To change the websocket URL or the API token later, use **Reconfigure**. To chan
 - GPS location with heading
 
 ### Select
-- Climate Profile: the climate preset that **Remote Start** uses, one of Subaru's or your own. The selection is kept across restarts
+- Climate Profile: the climate preset that **Remote Start** uses, one of Subaru's or your own. The preset of the quick start button in the MySubaru app is marked with "Quick Start". The selection is kept across restarts
 
 ### Buttons
 - Lock / Unlock Doors
@@ -536,6 +548,9 @@ The app also does it at its `location_poll_interval_seconds`.
 
 The lock is only shown as locked if all doors, the tailgate and the hood are. The
 `door_*` attributes tell which one is unlocked.
+
+If the app can't be reached for more than a minute, the entities become unavailable
+until it is back. A short interruption, such as an app update, doesn't affect them.
 
 ## Notes
 - If `api_token` is set in the app, enter the same token when you add the integration, or later with **Reconfigure**.

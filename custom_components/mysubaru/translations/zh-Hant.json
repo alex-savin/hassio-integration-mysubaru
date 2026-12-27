@@ -2,25 +2,115 @@
   "config": {
     "step": {
       "user": {
-        "title": "MySubaru Websocket",
-        "description": "連接到 MySubaru websocket 附加元件並提供 MySubaru 憑證。",
+        "title": "MySubaru",
+        "description": "使用您在手機 MySubaru 應用程式中使用的帳號登入。",
         "data": {
-          "ws_url": "Websocket 網址",
-          "username": "MySubaru 使用者名稱（電子郵件）",
-          "password": "MySubaru 密碼",
-          "pin": "安全 PIN 碼",
-          "device_id": "裝置 ID",
-          "device_name": "裝置名稱",
-          "region": "地區（USA/CAN）"
+          "username": "電子郵件",
+          "password": "密碼",
+          "pin": "PIN",
+          "region": "國家"
+        },
+        "data_description": {
+          "pin": "您的 MySubaru 帳號的 4 位數 PIN 碼，用於鎖車、解鎖和啟動車輛。"
+        },
+        "sections": {
+          "advanced": {
+            "name": "進階",
+            "description": "僅在未自動找到應用程式時需要。",
+            "data": {
+              "ws_url": "應用程式位址",
+              "api_token": "API 權杖",
+              "device_name": "裝置名稱",
+              "device_id": "裝置 ID"
+            },
+            "data_description": {
+              "api_token": "僅當應用程式中設定了 api_token 選項時填寫。",
+              "device_name": "Home Assistant 在您的 MySubaru 帳號裝置清單中的名稱。",
+              "device_id": "留空以取得新的 ID。"
+            }
+          }
+        }
+      },
+      "contact": {
+        "title": "驗證碼",
+        "description": "MySubaru 需要用驗證碼驗證此安裝。繼續後將傳送驗證碼。",
+        "data": {
+          "contact": "將驗證碼傳送到"
         }
       },
       "verify": {
-        "title": "驗證裝置",
-        "description": "輸入發送到您註冊聯絡人的 6 位數驗證碼。",
+        "title": "輸入驗證碼",
+        "description": "MySubaru 已傳送 6 位數驗證碼給您，可能需要幾分鐘才會收到。",
         "data": {
-          "code": "驗證碼"
+          "code": "驗證碼",
+          "resend": "傳送新的驗證碼"
+        }
+      },
+      "reauth_confirm": {
+        "title": "重新登入",
+        "description": "MySubaru 未接受 {username} 的登入。請輸入目前的密碼。",
+        "data": {
+          "password": "密碼"
+        }
+      },
+      "reauth_pin": {
+        "title": "檢查 PIN 碼",
+        "description": "MySubaru 未接受 {username} 的 PIN 碼。請輸入目前的 PIN 碼。",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "MySubaru",
+        "description": "您想變更什麼？",
+        "menu_options": {
+          "account": "MySubaru 帳號",
+          "connection": "與應用程式的連線"
+        }
+      },
+      "account": {
+        "title": "MySubaru 帳號",
+        "description": "將密碼或 PIN 碼留空即可保持不變。",
+        "data": {
+          "username": "電子郵件",
+          "password": "密碼",
+          "pin": "PIN",
+          "region": "國家"
+        }
+      },
+      "connection": {
+        "title": "與應用程式的連線",
+        "data": {
+          "ws_url": "應用程式位址",
+          "api_token": "API 權杖"
+        },
+        "data_description": {
+          "api_token": "僅當應用程式中設定了 api_token 選項時填寫。"
         }
       }
+    },
+    "error": {
+      "account_locked": "由於失敗次數過多，MySubaru 已鎖定該帳號。請在 MySubaru 應用程式或網站上解鎖，然後再試一次。",
+      "cannot_connect": "無法連線到應用程式。請檢查應用程式是否正在執行以及位址是否正確。",
+      "code_expired": "此驗證碼已失效。請取得新的驗證碼。",
+      "invalid_account": "MySubaru 中沒有此帳號。請檢查電子郵件和國家。",
+      "invalid_api_token": "應用程式未接受 API 權杖。",
+      "invalid_auth": "電子郵件或密碼錯誤。",
+      "invalid_code": "驗證碼錯誤。請輸入訊息中的 6 位數字。",
+      "invalid_pin": "PIN 碼錯誤。請輸入您在 MySubaru 應用程式中使用的 4 位數字。",
+      "login_failed": "登入失敗。詳細資訊請查看應用程式日誌。",
+      "mysubaru_unavailable": "目前無法連線到 MySubaru。請稍後再試。",
+      "no_vehicles": "此 MySubaru 帳號中沒有車輛。",
+      "password_warning": "密碼錯誤，再次失敗後 MySubaru 可能會鎖定帳號。請先在手機的 MySubaru 應用程式中確認密碼。",
+      "recently_rejected": "MySubaru 在不到一小時前拒絕了此密碼。為避免帳號被鎖定，未再次傳送。",
+      "too_many_attempts": "嘗試次數過多。請稍候片刻再試一次。"
+    },
+    "abort": {
+      "already_configured": "此整合已設定。",
+      "already_in_progress": "設定已在進行中。",
+      "single_instance_allowed": "此整合已設定。",
+      "reauth_successful": "變更已儲存。",
+      "reconfigure_successful": "變更已儲存。"
     }
   }
 }

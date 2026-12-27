@@ -2,25 +2,115 @@
   "config": {
     "step": {
       "user": {
-        "title": "MySubaru Websocket",
-        "description": "Maak verbinding met de MySubaru websocket app en voer je MySubaru inloggegevens in.",
+        "title": "MySubaru",
+        "description": "Meld u aan met het account dat u in de MySubaru-app op uw telefoon gebruikt.",
         "data": {
-          "ws_url": "Websocket URL",
-          "username": "MySubaru gebruikersnaam (e-mail)",
-          "password": "MySubaru wachtwoord",
-          "pin": "Beveiligings-PIN",
-          "device_id": "Apparaat-ID",
-          "device_name": "Apparaatnaam",
-          "region": "Regio (USA/CAN)"
+          "username": "E-mail",
+          "password": "Wachtwoord",
+          "pin": "PIN",
+          "region": "Land"
+        },
+        "data_description": {
+          "pin": "De 4-cijferige pincode van uw MySubaru-account. Die is nodig om de auto te vergrendelen, te ontgrendelen en te starten."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerd",
+            "description": "Alleen nodig als de app niet vanzelf wordt gevonden.",
+            "data": {
+              "ws_url": "Adres van de app",
+              "api_token": "API-token",
+              "device_name": "Apparaatnaam",
+              "device_id": "Apparaat-ID"
+            },
+            "data_description": {
+              "api_token": "Alleen als in de app de optie api_token is ingesteld.",
+              "device_name": "De naam van Home Assistant in de apparatenlijst van uw MySubaru-account.",
+              "device_id": "Laat leeg om een nieuwe te krijgen."
+            }
+          }
+        }
+      },
+      "contact": {
+        "title": "Verificatiecode",
+        "description": "MySubaru wil deze installatie met een code verifiëren. De code wordt verstuurd als u doorgaat.",
+        "data": {
+          "contact": "Code sturen naar"
         }
       },
       "verify": {
-        "title": "Apparaat verifiëren",
-        "description": "Voer de 6-cijferige verificatiecode in die naar je geregistreerde contact is verzonden.",
+        "title": "Code invoeren",
+        "description": "MySubaru heeft u een 6-cijferige code gestuurd. Het kan enkele minuten duren voordat die aankomt.",
         "data": {
-          "code": "Verificatiecode"
+          "code": "Verificatiecode",
+          "resend": "Nieuwe code sturen"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw aanmelden",
+        "description": "MySubaru heeft de aanmelding van {username} niet geaccepteerd. Voer het huidige wachtwoord in.",
+        "data": {
+          "password": "Wachtwoord"
+        }
+      },
+      "reauth_pin": {
+        "title": "Pincode controleren",
+        "description": "MySubaru heeft de pincode van {username} niet geaccepteerd. Voer de huidige pincode in.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "MySubaru",
+        "description": "Wat wilt u wijzigen?",
+        "menu_options": {
+          "account": "MySubaru-account",
+          "connection": "Verbinding met de app"
+        }
+      },
+      "account": {
+        "title": "MySubaru-account",
+        "description": "Laat het wachtwoord of de pincode leeg om die te behouden.",
+        "data": {
+          "username": "E-mail",
+          "password": "Wachtwoord",
+          "pin": "PIN",
+          "region": "Land"
+        }
+      },
+      "connection": {
+        "title": "Verbinding met de app",
+        "data": {
+          "ws_url": "Adres van de app",
+          "api_token": "API-token"
+        },
+        "data_description": {
+          "api_token": "Alleen als in de app de optie api_token is ingesteld."
         }
       }
+    },
+    "error": {
+      "account_locked": "MySubaru heeft het account geblokkeerd na te veel mislukte pogingen. Deblokkeer het in de MySubaru-app of op de website en probeer het dan opnieuw.",
+      "cannot_connect": "De app is niet bereikbaar. Controleer of de app draait en of het adres klopt.",
+      "code_expired": "Deze code is niet meer geldig. Vraag een nieuwe aan.",
+      "invalid_account": "MySubaru kent dit account niet. Controleer het e-mailadres en het land.",
+      "invalid_api_token": "De app heeft het API-token niet geaccepteerd.",
+      "invalid_auth": "Het e-mailadres of het wachtwoord is onjuist.",
+      "invalid_code": "Deze code is onjuist. Voer de 6 cijfers uit het bericht in.",
+      "invalid_pin": "De pincode is onjuist. Voer de 4 cijfers in die u in de MySubaru-app gebruikt.",
+      "login_failed": "Het aanmelden is mislukt. Details staan in het logboek van de app.",
+      "mysubaru_unavailable": "MySubaru is op dit moment niet bereikbaar. Probeer het later opnieuw.",
+      "no_vehicles": "Er is geen auto in dit MySubaru-account.",
+      "password_warning": "Het wachtwoord is onjuist en MySubaru kan het account na nog een mislukte poging blokkeren. Controleer het wachtwoord eerst in de MySubaru-app op uw telefoon.",
+      "recently_rejected": "MySubaru heeft dit wachtwoord minder dan een uur geleden geweigerd. Het is niet opnieuw verstuurd, zodat het account niet wordt geblokkeerd.",
+      "too_many_attempts": "Te veel pogingen. Wacht even en probeer het dan opnieuw."
+    },
+    "abort": {
+      "already_configured": "De integratie is al ingesteld.",
+      "already_in_progress": "Het instellen is al bezig.",
+      "single_instance_allowed": "De integratie is al ingesteld.",
+      "reauth_successful": "De wijzigingen zijn opgeslagen.",
+      "reconfigure_successful": "De wijzigingen zijn opgeslagen."
     }
   }
 }

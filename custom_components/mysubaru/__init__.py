@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from datetime import timedelta
 import json
 import logging
 from typing import Any, Dict
@@ -12,9 +13,14 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 import homeassistant.helpers.config_validation as cv
 
@@ -28,10 +34,12 @@ from .const import (
     CONF_USERNAME,
     CONF_WS_URL,
     DOMAIN,
+    LOGIN_CHECK_INTERVAL,
     RECONNECT_DELAY,
+    STALE_DELAY,
     UPDATE_SIGNAL,
 )
-from .helpers import async_api_call, async_command, auth_headers
+from .helpers import AppError, async_api_call, async_command, auth_headers, http_base
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +52,15 @@ PLATFORMS = [
     "lock",
     "switch",
 ]
+
+# Why MySubaru may refuse the stored credentials for good.
+SIGN_IN_REASONS = {
+    "invalid_account",
+    "invalid_auth",
+    "invalid_pin",
+    "password_warning",
+    "recently_rejected",
+}
 
 # Service names registered by this integration, used for cleanup on unload.
 SERVICES = (
@@ -171,6 +188,8 @@ def _update_state(hass: HomeAssistant, payload: str) -> None:
     store["timestamp"] = data.get("timestamp") or data.get("Timestamp")
 
     if vins:
+        store["stale"] = False
+        _cancel_stale_timer(store)
         _LOGGER.debug(
             "updated vehicles from websocket", extra={"count": len(vins), "vins": vins}
         )
@@ -185,6 +204,37 @@ def _update_state(hass: HomeAssistant, payload: str) -> None:
 
     async_dispatcher_send(hass, UPDATE_SIGNAL)
     hass.bus.async_fire(f"{DOMAIN}_updated", {"payload": data})
+
+
+@callback
+def _cancel_stale_timer(store: Dict[str, Any]) -> None:
+    if cancel := store.pop("cancel_stale", None):
+        cancel()
+
+
+@callback
+def _connection_lost(hass: HomeAssistant) -> None:
+    """Make the entities unavailable unless the app is back soon.
+
+    Only new data ends this, not the connection alone: a restarted app has no
+    data until it has reached MySubaru.
+    """
+    store: Dict[str, Any] = hass.data.setdefault(DOMAIN, {})
+    if store.get("stale") or "cancel_stale" in store:
+        return
+
+    @callback
+    def _give_up(now: Any) -> None:
+        store.pop("cancel_stale", None)
+        store["stale"] = True
+        _LOGGER.warning(
+            "No data from the MySubaru app for %s seconds; its entities are "
+            "unavailable until it is back",
+            STALE_DELAY,
+        )
+        async_dispatcher_send(hass, UPDATE_SIGNAL)
+
+    store["cancel_stale"] = async_call_later(hass, STALE_DELAY, _give_up)
 
 
 async def _listen_ws(
@@ -217,6 +267,7 @@ async def _listen_ws(
             )
         except Exception as err:  # broad catch to allow retries
             _LOGGER.warning("websocket connection dropped; retrying", exc_info=err)
+        _connection_lost(hass)
         # Back off before reconnecting, but wake immediately if asked to stop.
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop_event.wait(), timeout=RECONNECT_DELAY)
@@ -227,26 +278,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    ws_url: str = entry.data[CONF_WS_URL]
-    api_token: str | None = entry.data.get(CONF_API_TOKEN)
-    hass.data.setdefault(DOMAIN, {})[CONF_API_TOKEN] = api_token
-    stop_event: asyncio.Event = asyncio.Event()
-
-    # Send credentials to server on setup
-    creds_payload = {
-        "username": entry.data[CONF_USERNAME],
-        "password": entry.data[CONF_PASSWORD],
-        "pin": entry.data[CONF_PIN],
-        "device_id": entry.data[CONF_DEVICE_ID],
-        "device_name": entry.data[CONF_DEVICE_NAME],
-        "region": entry.data.get(CONF_REGION),
-    }
-    base_http = (
-        ws_url.replace("wss://", "https://")
-        .replace("ws://", "http://")
-        .rsplit("/", 1)[0]
+def _needs_user(status: Dict[str, Any]) -> bool:
+    """Return whether the login only works again after the user did something."""
+    if status.get("requires_2fa") or status.get("pin_rejected"):
+        return True
+    # The app itself tries again after these, and another password can't help.
+    return status.get("state") == "rejected" and status.get("reason") not in (
+        "account_locked",
+        "too_many_attempts",
     )
+
+
+async def _async_check_app(
+    hass: HomeAssistant, entry: ConfigEntry, base_http: str
+) -> None:
+    """Check during setup that the app can be used and has credentials."""
     try:
         status = await async_api_call(
             hass,
@@ -259,24 +305,62 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             f"Cannot use MySubaru server at {base_http}: {err}"
         ) from err
 
-    if not status.get("authenticated"):
-        try:
-            await async_api_call(
-                hass,
-                f"{base_http}/auth/config",
-                payload=creds_payload,
-                error_context="Configuring MySubaru server",
-            )
-        except HomeAssistantError as err:
-            raise ConfigEntryNotReady(
-                f"Cannot configure MySubaru server at {base_http}: {err}"
-            ) from err
+    if status.get("authenticated"):
+        return
+    if _needs_user(status):
+        raise ConfigEntryAuthFailed(
+            "MySubaru needs you to sign in again" + _because(status)
+        )
+    if status.get("state") in ("connecting", "rejected"):
+        # The app has credentials and keeps trying; the vehicles follow later.
+        _LOGGER.warning("The app is not logged in to MySubaru yet%s", _because(status))
+        return
 
+    # A new app, or one that lost its data: give it the credentials.
+    credentials = {
+        key: entry.data.get(key)
+        for key in (
+            CONF_USERNAME,
+            CONF_PASSWORD,
+            CONF_PIN,
+            CONF_DEVICE_ID,
+            CONF_DEVICE_NAME,
+            CONF_REGION,
+        )
+    }
+    try:
+        result = await async_api_call(
+            hass,
+            f"{base_http}/auth/config",
+            payload=credentials,
+            error_context="Configuring MySubaru server",
+        )
+    except AppError as err:
+        message = f"Cannot configure MySubaru server at {base_http}: {err}"
+        if err.reason in SIGN_IN_REASONS:
+            raise ConfigEntryAuthFailed(message) from err
+        raise ConfigEntryNotReady(message) from err
+    if result.get("requires_2fa"):
+        raise ConfigEntryAuthFailed("MySubaru asks for a verification code")
+
+
+def _because(status: Dict[str, Any]) -> str:
+    return f": {status['error']}" if status.get("error") else ""
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    ws_url: str = entry.data[CONF_WS_URL]
+    api_token: str | None = entry.data.get(CONF_API_TOKEN)
+    store: Dict[str, Any] = hass.data.setdefault(DOMAIN, {})
+    store[CONF_API_TOKEN] = api_token
+    base_http = http_base(ws_url)
+    await _async_check_app(hass, entry, base_http)
+
+    stop_event: asyncio.Event = asyncio.Event()
     task = hass.async_create_background_task(
         _listen_ws(hass, ws_url, api_token, stop_event), name="mysubaru_websocket"
     )
-
-    hass.data.setdefault(DOMAIN, {})["runtime"] = {
+    store["runtime"] = {
         "stop_event": stop_event,
         "task": task,
         "base_http": base_http,
@@ -288,7 +372,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         with contextlib.suppress(asyncio.CancelledError):
             await task
 
-    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop_ws)
+    entry.async_on_unload(
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop_ws)
+    )
+
+    async def _check_login(now: Any = None) -> None:
+        """Ask the user to sign in again if the login stopped working."""
+        try:
+            status = await async_api_call(
+                hass, f"{base_http}/auth/status", method="get", timeout=10
+            )
+        except HomeAssistantError:
+            return  # the websocket notices that, too
+        if _needs_user(status):
+            entry.async_start_reauth(hass)
+
+    entry.async_on_unload(
+        async_track_time_interval(
+            hass, _check_login, timedelta(seconds=LOGIN_CHECK_INTERVAL)
+        )
+    )
+    entry.async_on_unload(lambda: _cancel_stale_timer(store))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
