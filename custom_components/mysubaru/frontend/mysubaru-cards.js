@@ -263,6 +263,13 @@
     .action { min-height: 68px; padding: 10px 2px; border-radius: 12px; background: var(--soft); color: var(--accent); font-weight: 500; font-size: 14px; line-height: 18px;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
     .armed { background: var(--accent); color: var(--card-background-color, #fff); }
+    ha-card { container-type: inline-size; }
+    @container (max-width: 419px) {
+      .actions { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .action { grid-column: span 2; }
+      .action[data-focus=lock], .action[data-focus=unlock] { grid-column: span 3; }
+      .compact .badge { display: none; }
+    }
 
     .compact { padding: 14px; display: flex; align-items: center; gap: 12px; height: 100%; }
     .compact .main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -385,12 +392,17 @@
       const shown = pending ? busy : armed ? "Tap again" : back ? "Show car" : text;
       const disabled = !car.connected || (local ? !car.place : this._pending);
       // Buttons that take each other's place keep the focus.
-      const slot = { unlock: "lock", stop: "start" }[action] || action;
+      const slot = action === "stop" ? "start" : action;
       return `<button type="button" class="${style}${armed ? " armed" : ""}" data-action="${action}" data-focus="${slot}"
         ${disabled ? "disabled" : ""} ${pending ? 'aria-busy="true"' : ""}
         ${label ? "" : `aria-label="${armed ? `Tap again: ${text}` : shown}" title="${armed ? `Tap again: ${text}` : shown}"`}>${icon(back ? "mdi:car" : name)}${
           label ? `<span>${shown}</span>` : ""
         }</button>`;
+    }
+
+    /** Always both, as the car may have been locked or unlocked with the key since it reported. */
+    _lockButtons(car, options) {
+      return this._button("lock", car, options) + this._button("unlock", car, options);
     }
 
     _info(key) {
@@ -499,7 +511,7 @@
         ${this._level("Fuel", "mdi:gas-station", car.fuel, car.range)}`
             : ""
         }
-        <div class="actions">${this._button(car.lock === "locked" ? "unlock" : "lock", car)}${this._button(car.runningMs ? "stop" : "start", car)}${this._button("locate", car)}${this._button("lights", car)}</div>
+        <div class="actions">${this._lockButtons(car)}${this._button(car.runningMs ? "stop" : "start", car)}${this._button("locate", car)}${this._button("lights", car)}</div>
       </div>`;
     }
   }
@@ -531,14 +543,14 @@
       return `<div class="compact">
         <button class="main" ${this._info("lock.lock")}><span class="badge ${tone}">${icon(now.fine ? "mdi:car" : now.icon)}</span>
           <span style="min-width: 0"><b>${esc(this._name)}</b><span class="sub ${tone}" aria-live="polite">${esc(text)}</span></span></button>
-        ${this._button(car.lock === "locked" ? "unlock" : "lock", car, { label: false, style: "square" })}
+        ${this._lockButtons(car, { label: false, style: "square" })}
         ${this._button(car.runningMs ? "stop" : "start", car, { label: false, style: "square" })}</div>`;
     }
   }
 
   const CARDS = [
     ["mysubaru-car-card", MySubaruCarCard, "MySubaru car", "Your car from above, with doors, locks, tires, fuel and remote control"],
-    ["mysubaru-compact-card", MySubaruCompactCard, "MySubaru compact", "The state of your car in one row, with two buttons"],
+    ["mysubaru-compact-card", MySubaruCompactCard, "MySubaru compact", "The state of your car in one row, with buttons for the locks and remote start"],
   ];
   window.customCards = window.customCards || [];
   for (const [type, card, name, description] of CARDS) {
