@@ -125,9 +125,10 @@ The integration brings two cards, with nothing else to install. Edit a dashboard
 
 | Card | Shows |
 |------|-------|
-| MySubaru car (`custom:mysubaru-car-card`) | The car from above with everything that is open, the tire pressures, fuel or battery, range, and when the car last reported. Buttons for lock, remote start, location and lights |
-| MySubaru compact (`custom:mysubaru-compact-card`) | One row with what matters most right now, and buttons for lock and remote start |
+| MySubaru car (`custom:mysubaru-car-card`) | The car from above with everything that is open, the tire pressures, fuel or battery, range, and when the car last reported. Buttons for lock, unlock, remote start, location and lights |
+| MySubaru compact (`custom:mysubaru-compact-card`) | One row with what matters most right now, and buttons for lock, unlock and remote start |
 
+- **Lock** and **Unlock** are always both there, because the car doesn't report every time it is locked or unlocked with the key.
 - **Unlock** and **Start** need a second tap within four seconds, so that a stray tap doesn't open or start the car.
 - **Start** uses the preset selected in Climate Profile. MySubaru doesn't tell whether the engine is still running, so the time left is an estimate. It only covers starts from this Home Assistant.
 - The round arrow does the same as **Update Location**: it wakes up the car, so don't use it all the time.
