@@ -1,3 +1,33 @@
+remote_start:
+  name: Remote Start
+  description: Start the engine with a climate profile, for a chosen time.
+  fields:
+    vin:
+      name: VIN
+      description: Vehicle identification number.
+      required: true
+      selector:
+        text:
+    climate_profile:
+      name: Climate Profile
+      description: >-
+        One of the options of the Climate Profile entity. Without it, the
+        selected one is used.
+      example: Full Heat (Subaru Preset)
+      selector:
+        text:
+    run_time:
+      name: Run Time
+      description: >-
+        How many minutes the engine runs. Without it, the time of the climate
+        profile is used. Needs app version 1.6.0 or newer.
+      selector:
+        select:
+          options:
+            - "1"
+            - "5"
+            - "10"
+
 get_trips:
   name: Get Trips
   description: Retrieve trip history for a vehicle.

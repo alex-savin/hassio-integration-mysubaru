@@ -32,16 +32,25 @@
   const NOT_OPEN = new Set(["", "CLOSED", "CLOSE", "UNKNOWN", "NOT_EQUIPPED"]);
 
   // entity: which one to use, busy: label while the car is asked, confirm: a
-  // second tap is needed, because a stray one would open or start the car.
+  // second tap is needed, because a stray one would open the car, panel: opens
+  // a panel with choices first.
   const ACTIONS = {
     lock: { icon: "mdi:lock", label: "Lock", busy: "Locking", entity: "lock.lock", service: "lock" },
     unlock: { icon: "mdi:lock-open-variant", label: "Unlock", busy: "Unlocking", entity: "lock.lock", service: "unlock", confirm: true },
-    start: { icon: "mdi:fan", label: "Start", busy: "Starting", entity: "button.remote_start", service: "press", confirm: true },
+    start: { icon: "mdi:fan", label: "Start", busy: "Starting", entity: "button.remote_start", panel: true },
     stop: { icon: "mdi:stop-circle-outline", label: "Stop", busy: "Stopping", entity: "button.remote_stop", service: "press" },
-    lights: { icon: "mdi:car-light-high", label: "Lights", busy: "Flashing", entity: "button.lights_start", service: "press" },
+    lights: { icon: "mdi:car-light-high", label: "Lights", busy: "Signaling", entity: "button.lights_start", panel: true },
     refresh: { icon: "mdi:refresh", label: "Ask the car for its current state", busy: "Asking the car", entity: "button.poll", service: "press" },
     locate: { icon: "mdi:crosshairs-gps", label: "Locate", entity: "device_tracker.location", local: true },
   };
+
+  // What the car can do to be found. MySubaru has no other settings for it.
+  const SIGNALS = {
+    lights: { label: "Lights only", start: "button.lights_start", stop: "button.lights_stop" },
+    horn: { label: "Horn and lights", start: "button.horn_start", stop: "button.horn_stop" },
+  };
+  const RUN_MINUTES = [5, 10];
+  const SIGNAL_MS = 120000; // how long to offer to stop a signal; MySubaru doesn't tell when it ends
 
   const esc = (value) =>
     String(value ?? "").replace(
@@ -95,12 +104,20 @@
       tires[key] = { psi: Math.round(psi), low: min != null && psi < min, high: max != null && psi > max };
     }
 
+    const presets = get("select.climate_profile");
     const until = Date.parse(get("button.remote_start")?.attributes.running_until || "");
     const place = get("device_tracker.location");
     const reported = Date.parse(get("sensor.last_reported")?.state || "");
     return {
       connected: Boolean(lock) && lock.state !== "unavailable",
+      vin: lock?.attributes.vin,
+      command: lock?.attributes.last_command,
+      commandStatus: lock?.attributes.last_command_status,
+      commandTime: Date.parse(lock?.attributes.last_command_time || ""),
       lock: lock?.state,
+      presets: usable(presets) ? presets.attributes.options || [] : [],
+      preset: usable(presets) ? presets.state : undefined,
+      presetMinutes: presets?.attributes.run_minutes || {},
       lockedSince: Date.parse(lock?.last_changed || ""),
       partlyUnlocked: unlocked.length < locks.length ? unlocked : [],
       open,
@@ -121,13 +138,32 @@
     };
   }
 
+  /** What the car is doing after a command, and the entity that stops it. */
+  function findActivity(car) {
+    const recent = Date.now() - car.commandTime < SIGNAL_MS;
+    if (recent && car.command === "remote_start" && car.commandStatus === "started") {
+      return { icon: "mdi:fan", title: "Starting the engine", text: "Waiting for the car", stop: "button.engine_start_cancel", label: "Cancel" };
+    }
+    if (car.runningMs) {
+      return { icon: "mdi:fan", title: "Engine running", text: `About ${duration(car.runningMs)} left`, stop: "button.remote_stop", label: "Stop" };
+    }
+    const signal = { lights_start: "lights", horn_start: "horn" }[car.command];
+    if (recent && signal && car.commandStatus !== "error") {
+      return {
+        icon: signal === "horn" ? "mdi:bullhorn" : "mdi:car-light-high",
+        title: signal === "horn" ? "Horn and lights on" : "Lights flashing",
+        text: "Tap Stop to end it",
+        stop: SIGNALS[signal].stop,
+        label: "Stop",
+      };
+    }
+    return undefined;
+  }
+
   /** What matters most right now: icon, colour, title, explanation. */
   function summarize(car) {
     const names = car.open.map((part) => PARTS[part] || part.replaceAll("_", " "));
     const lowTires = Object.keys(car.tires).filter((key) => car.tires[key].low);
-    const running = car.runningMs
-      ? `about ${Math.max(1, Math.round(car.runningMs / 60000))} min left`
-      : "";
 
     if (!car.connected) {
       return {
@@ -160,9 +196,6 @@
           : `Unlocked for ${duration(Date.now() - car.lockedSince)}`,
         text: some.length ? `Not locked: ${list(some)}.` : "All doors and windows are closed.",
       };
-    }
-    if (running) {
-      return { icon: "mdi:fan", tone: "ok", title: `Running, ${running}`, text: "Started from Home Assistant." };
     }
     if (lowTires.length) {
       const which = lowTires.map((key) => TIRES[key].toLowerCase());
@@ -264,6 +297,25 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
     .armed { background: var(--accent); color: var(--card-background-color, #fff); }
     ha-card { container-type: inline-size; }
+    .activity { display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 10px 10px 10px 14px; background: var(--accent); color: var(--card-background-color, #fff); }
+    .activity > span { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; }
+    .activity b { display: block; font-size: 16px; line-height: 20px; font-weight: 500; }
+    .activity button { flex: none; min-width: 96px; min-height: 48px; padding: 0 16px; border-radius: 10px; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--card-background-color, #fff); color: var(--accent); }
+    .compact + .activity { margin: 0 14px 14px; }
+    .activity + .panel { margin: 0 14px 14px; }
+    .panel { border-radius: 12px; background: var(--soft); padding: 14px; display: grid; gap: 10px; }
+    .panel .head { align-items: center; font-weight: 500; font-size: 16px; }
+    .panel .round { margin: -10px -10px -10px 0; }
+    .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .choice { min-height: 48px; padding: 6px 12px; border-radius: 10px; border: 2px solid transparent; background: var(--card-background-color, #fff); overflow-wrap: anywhere; }
+    .choice small { display: block; font-size: 13px; line-height: 16px; color: var(--secondary-text-color); }
+    .choice[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 500; }
+    .run { display: flex; gap: 8px; margin-top: 4px; }
+    .run button { flex: 1; min-height: 48px; padding: 6px 10px; border-radius: 10px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--accent); background: var(--card-background-color, #fff); }
+    .run .go { flex: 2; background: var(--accent); color: var(--card-background-color, #fff); }
+    .compact + .panel { margin: 0 14px 14px; }
+    .compact:not(:last-child) { height: auto; }
     @container (max-width: 419px) {
       .actions { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
       .action { grid-column: span 2; }
@@ -298,6 +350,10 @@
         if (!target || target.disabled) return;
         if (target.dataset.info) this._moreInfo(target.dataset.info);
         else if (target.dataset.action) this._act(target.dataset.action);
+        else if (target.dataset.choice) this._choose(target.dataset.choice, target.dataset.value);
+        else if (target.dataset.run) this._run(target.dataset.run);
+        else if (target.dataset.stop) this._stop(target.dataset.stop);
+        else if (target.dataset.close) this._togglePanel(this._panel);
       });
     }
 
@@ -319,6 +375,7 @@
     setConfig(config) {
       this._config = config || {};
       this._registry = undefined;
+      this._panel = undefined;
       this._closeMap();
       this._render();
     }
@@ -338,6 +395,7 @@
       clearInterval(this._timer);
       clearTimeout(this._armedTimer);
       this._armed = undefined;
+      this._panel = undefined;
     }
 
     _findEntities() {
@@ -389,7 +447,7 @@
       const pending = this._pending === action;
       const armed = this._armed === action;
       const back = action === "locate" && this._map;
-      const shown = pending ? busy : armed ? "Tap again" : back ? "Show car" : text;
+      const shown = pending ? this._busy || busy : armed ? "Tap again" : back ? "Show car" : text;
       const disabled = !car.connected || (local ? !car.place : this._pending);
       // Buttons that take each other's place keep the focus.
       const slot = action === "stop" ? "start" : action;
@@ -403,6 +461,104 @@
     /** Always both, as the car may have been locked or unlocked with the key since it reported. */
     _lockButtons(car, options) {
       return this._button("lock", car, options) + this._button("unlock", car, options);
+    }
+
+    _activityContent(car) {
+      const now = car.connected && findActivity(car);
+      if (!now) return "";
+      const stopping = this._pending === "stop";
+      const button =
+        this._ids[now.stop] in this._hass.states
+          ? `<button type="button" data-stop="${now.stop}" data-focus="stop-activity" ${stopping ? 'disabled aria-busy="true"' : ""}>${icon(
+              "mdi:stop-circle-outline"
+            )}${stopping ? "Stopping" : now.label}</button>`
+          : "";
+      return `<div class="activity" role="status">${icon(now.icon)}<span><b>${now.title}</b>${now.text}</span>${button}</div>`;
+    }
+
+    /** Works at any time, also while the car hasn't confirmed the start yet. */
+    _stop(key) {
+      if (this._pending === "stop") return;
+      return this._send("stop", ["button", "press", { entity_id: this._ids[key] }]);
+    }
+
+    /** The choices for a remote start or a signal, in place of the buttons. */
+    _panelContent(car) {
+      if (!this._panel || !car.connected) return "";
+      const start = this._panel === "start";
+      const choices = (name, title, options, chosen) =>
+        options.length
+          ? `<div class="sub">${title}</div><div class="choices" role="group" aria-label="${title}">${options
+              .map(
+                ([value, label, note]) =>
+                  `<button type="button" class="choice" data-choice="${name}" data-value="${esc(value)}" data-focus="${name}-${esc(value)}"
+                    aria-pressed="${String(value) === String(chosen)}">${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</button>`
+              )
+              .join("")}</div>`
+          : "";
+      let title, body, run;
+      if (start) {
+        const { preset, minutes } = this._startChoice(car);
+        const presets = car.presets.map((option) => {
+          const [, name, kind] = option.match(/^(.*) \(([^()]*)\)$/) || [undefined, option];
+          return [option, name, kind];
+        });
+        const times = [...new Set([...RUN_MINUTES, minutes])].sort((a, b) => a - b);
+        title = "Start the engine";
+        body =
+          choices("preset", "Climate", presets, preset) +
+          choices("minutes", "Run for", times.map((time) => [time, `${time} min`]), minutes);
+        run = `<button type="button" class="go" data-run="start" data-focus="go">${icon("mdi:fan")}Start for ${minutes} min</button>`;
+      } else {
+        const signals = Object.entries(SIGNALS).filter(([, { start: key }]) => this._ids[key] in this._hass.states);
+        const signal = this._choice.signal || "lights";
+        title = "Find the car";
+        body = choices("signal", "Signal", signals.map(([key, { label }]) => [key, label]), signal);
+        run = `<button type="button" data-run="stop" data-focus="stop-signal">Stop</button>
+          <button type="button" class="go" data-run="signal" data-focus="go">${icon(signal === "horn" ? "mdi:bullhorn" : "mdi:car-light-high")}${
+            signal === "horn" ? "Sound the horn" : "Flash the lights"
+          }</button>`;
+      }
+      return `<div class="panel" role="group" aria-label="${title}"><div class="head">${title}
+        <button type="button" class="round" data-close="1" data-focus="close" aria-label="Close" title="Close">${icon("mdi:close")}</button></div>
+        ${body}<div class="run">${run}</div></div>`;
+    }
+
+    /** What was chosen, or else the selected preset and its time. */
+    _startChoice(car) {
+      const chosen = this._choice.preset;
+      const preset = car.presets.includes(chosen) ? chosen : car.preset;
+      return { preset, minutes: Number(this._choice.minutes || car.presetMinutes[preset] || 10) };
+    }
+
+    _togglePanel(panel) {
+      const open = this._panel !== panel;
+      this._panel = open ? panel : undefined;
+      this._choice = {};
+      this._render();
+      const focus = open ? '.choice[aria-pressed="true"]' : `[data-action="${panel}"]`;
+      this._card.querySelector(focus)?.focus({ preventScroll: true });
+    }
+
+    _choose(name, value) {
+      this._choice[name] = value;
+      this._render();
+    }
+
+    _run(what) {
+      if (this._pending) return;
+      const panel = this._panel;
+      const signal = SIGNALS[this._choice.signal || "lights"];
+      let call;
+      if (what === "start") {
+        const car = readCar(this._hass, this._ids);
+        const { preset, minutes } = this._startChoice(car);
+        call = [PLATFORM, "remote_start", { vin: car.vin, run_time: minutes, ...(preset ? { climate_profile: preset } : {}) }];
+      } else {
+        call = ["button", "press", { entity_id: this._ids[what === "stop" ? signal.stop : signal.start] }];
+      }
+      this._togglePanel(panel);
+      return this._send(panel, call, what === "stop" ? "Stopping" : undefined);
     }
 
     _info(key) {
@@ -437,7 +593,7 @@
     }
 
     async _act(action) {
-      const { entity, service, confirm } = ACTIONS[action];
+      const { entity, service, confirm, panel } = ACTIONS[action];
       const entityId = this._ids[entity];
       if (action === "locate") return this._toggleMap(entityId);
       if (this._pending) return;
@@ -451,15 +607,22 @@
         return this._render();
       }
       this._armed = undefined;
+      if (panel) return this._togglePanel(action);
+      return this._send(action, [entity.split(".")[0], service, { entity_id: entityId }]);
+    }
+
+    async _send(action, call, busy) {
+      const sent = (this._sent = {}); // a stop can overtake the command that it stops
       this._pending = action;
+      this._busy = busy;
       this._render();
       try {
         // Takes until the car has confirmed it, which can be a minute.
-        await this._hass.callService(entity.split(".")[0], service, { entity_id: entityId });
+        await this._hass.callService(...call);
       } catch {
         // Home Assistant shows the reason.
       } finally {
-        this._pending = undefined;
+        if (this._sent === sent) this._pending = undefined;
         this._render();
       }
     }
@@ -497,6 +660,7 @@
         <div class="head"><div><div class="title">${esc(this._name)}</div><div class="sub">${esc(where)}</div></div>
           ${this._button("refresh", car, { label: false, style: "round" })}</div>
         <button class="status ${now.tone}" aria-live="polite" ${this._info("lock.lock")}>${icon(now.icon)}<span><b>${esc(now.title)}</b>${esc(now.text)}</span></button>
+        ${this._activityContent(car)}
         ${
           car.connected
             ? `${
@@ -511,7 +675,7 @@
         ${this._level("Fuel", "mdi:gas-station", car.fuel, car.range)}`
             : ""
         }
-        <div class="actions">${this._lockButtons(car)}${this._button(car.runningMs ? "stop" : "start", car)}${this._button("locate", car)}${this._button("lights", car)}</div>
+        ${this._panelContent(car) || `<div class="actions">${this._lockButtons(car)}${this._button(car.runningMs ? "stop" : "start", car)}${this._button("locate", car)}${this._button("lights", car)}</div>`}
       </div>`;
     }
   }
@@ -536,7 +700,7 @@
       }
       if (busy) {
         text = this._pending
-          ? `${ACTIONS[busy].busy}, waiting for the car`
+          ? `${this._busy || ACTIONS[busy].busy}, waiting for the car`
           : `Tap again to ${ACTIONS[busy].label.toLowerCase()}`;
       }
       const tone = busy ? "ok" : now.tone;
@@ -544,7 +708,7 @@
         <button class="main" ${this._info("lock.lock")}><span class="badge ${tone}">${icon(now.fine ? "mdi:car" : now.icon)}</span>
           <span style="min-width: 0"><b>${esc(this._name)}</b><span class="sub ${tone}" aria-live="polite">${esc(text)}</span></span></button>
         ${this._lockButtons(car, { label: false, style: "square" })}
-        ${this._button(car.runningMs ? "stop" : "start", car, { label: false, style: "square" })}</div>`;
+        ${car.runningMs ? "" : this._button("start", car, { label: false, style: "square" })}</div>${this._activityContent(car)}${this._panelContent(car)}`;
     }
   }
 

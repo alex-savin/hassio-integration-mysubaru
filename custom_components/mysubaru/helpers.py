@@ -15,7 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_API_TOKEN, DOMAIN
+from .const import CONF_API_TOKEN, DEFAULT_RUN_MINUTES, DOMAIN
 
 # Default timeout for HTTP requests in seconds
 HTTP_TIMEOUT = 30
@@ -173,6 +173,69 @@ def get_vehicle(store: Dict[str, Any], vin: str) -> Dict[str, Any] | None:
     if store.get("stale"):
         return None
     return store.get("vehicles", {}).get(vin)
+
+
+def climate_profile_labels(vehicle: Dict[str, Any]) -> Dict[str, str]:
+    """Return the names to show for the climate profiles, by their key."""
+    labels: Dict[str, str] = {}
+    for key, profile in (vehicle.get("ClimateProfiles") or {}).items():
+        name = profile.get("name") or key
+        preset_type = profile.get("presetType")
+        if key.startswith("quick_"):
+            # A copy of the preset that the app's quick start button uses
+            label = "Quick Start"
+        else:
+            label = {
+                "subaruPreset": "Subaru Preset",
+                "userPreset": "User Preset",
+            }.get(preset_type, preset_type)
+        labels[key] = f"{name} ({label})" if label else name
+    return labels
+
+
+def climate_profile_minutes(vehicle: Dict[str, Any], key: str | None) -> int:
+    """Return how long the engine runs with a climate profile."""
+    profile = (vehicle.get("ClimateProfiles") or {}).get(key) or {}
+    try:
+        return int(profile["runTimeMinutes"]) or DEFAULT_RUN_MINUTES
+    except (KeyError, TypeError, ValueError):
+        return DEFAULT_RUN_MINUTES
+
+
+async def async_remote_start(
+    hass: HomeAssistant,
+    vin: str,
+    *,
+    profile: str | None = None,
+    run_time: int | None = None,
+) -> None:
+    """Start the engine.
+
+    Without a profile (its key), the one selected in the Climate Profile entity is
+    used, and without a run time, the one of the profile.
+    """
+    store: Dict[str, Any] = hass.data.get(DOMAIN, {})
+    base_http = store.get("runtime", {}).get("base_http")
+    if not base_http:
+        raise HomeAssistantError("MySubaru server base URL is unavailable")
+
+    profile = profile or store.get("selected_climate_profile", {}).get(vin)
+    payload: Dict[str, Any] = {}
+    if profile:
+        payload["profile"] = profile
+    if run_time:
+        payload["run_time"] = run_time
+    # For the estimate of how long the engine is running
+    vehicle = store.get("vehicles", {}).get(vin, {})
+    store.setdefault("start_minutes", {})[vin] = run_time or climate_profile_minutes(
+        vehicle, profile
+    )
+    await async_command(
+        hass,
+        f"{base_http}/vehicle/{vin}/remote_start",
+        payload=payload or None,
+        error_context="Remote start",
+    )
 
 
 def get_reported_at(vehicle: Dict[str, Any]) -> datetime | None:

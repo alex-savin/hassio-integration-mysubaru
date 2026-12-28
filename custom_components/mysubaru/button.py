@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
-from .helpers import async_command, get_vehicle
+from .helpers import async_command, async_remote_start, get_vehicle
 
 
 @dataclass
@@ -189,22 +189,19 @@ class MySubaruButton(ButtonEntity):
         self.async_write_ha_state()
 
     async def async_press(self) -> None:
+        if self._description.action == "remote_start":
+            await async_remote_start(self.hass, self._vin)
+            return
+
         runtime = self.hass.data.get(DOMAIN, {}).get("runtime", {})
         base_http: str | None = runtime.get("base_http")
         if not base_http:
             raise HomeAssistantError("MySubaru server base URL is unavailable")
 
         url = f"{base_http}/vehicle/{self._vin}/{self._description.action}"
-        payload = None
-        if self._description.action == "remote_start":
-            store = self.hass.data.get(DOMAIN, {})
-            selected = store.get("selected_climate_profile", {}).get(self._vin)
-            if selected:
-                payload = {"profile": selected}
         await async_command(
             self.hass,
             url,
-            payload=payload,
             error_context=f"Command for {self.name}",
         )
 
