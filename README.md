@@ -129,8 +129,11 @@ The integration brings two cards, with nothing else to install. Edit a dashboard
 | MySubaru compact (`custom:mysubaru-compact-card`) | One row with what matters most right now, and buttons for lock, unlock and remote start |
 
 - **Lock** and **Unlock** are always both there, because the car doesn't report every time it is locked or unlocked with the key.
-- **Unlock** and **Start** need a second tap within four seconds, so that a stray tap doesn't open or start the car.
-- **Start** uses the preset selected in Climate Profile. MySubaru doesn't tell whether the engine is still running, so the time left is an estimate. It only covers starts from this Home Assistant.
+- **Unlock** needs a second tap within four seconds, so that a stray tap doesn't open the car.
+- **Start** first asks for the climate profile and how long the engine should run. It suggests the profile selected in Climate Profile; choosing another one here doesn't change that entity, which the **Remote Start** button uses. The run time needs app version 1.6.0 or newer.
+- **Lights** first asks whether to use the lights only or the horn, too, and can stop them. MySubaru has no other settings for this.
+- While the engine runs or the car signals, a strip shows what is going on, with a **Stop** button. MySubaru doesn't tell when a signal ends, so the strip disappears after two minutes.
+- MySubaru doesn't tell whether the engine is still running, so the time left is an estimate. It only covers starts from this Home Assistant.
 - The round arrow does the same as **Update Location**: it wakes up the car, so don't use it all the time.
 - The cards are in English only.
 
@@ -149,6 +152,7 @@ Parameterized commands and data queries are available as services (actions) unde
 
 | Service | Description |
 |---------|-------------|
+| `mysubaru.remote_start` | Start the engine with a climate profile (`climate_profile`) for 1, 5 or 10 minutes (`run_time`, needs app version 1.6.0 or newer) |
 | `mysubaru.get_trips` | Retrieve trip history |
 | `mysubaru.get_recalls` | Retrieve recall information |
 | `mysubaru.get_warning_lights` | Retrieve active warning lights |

@@ -13,7 +13,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import DOMAIN, UPDATE_SIGNAL
 from .device_info import build_device_info
-from .helpers import get_vehicle
+from .helpers import climate_profile_labels, climate_profile_minutes, get_vehicle
 
 
 async def async_setup_entry(
@@ -78,36 +78,15 @@ class MySubaruClimateProfileSelect(SelectEntity, RestoreEntity):
             return
 
         profiles: Dict[str, Any] = vehicle.get("ClimateProfiles", {}) or {}
-        options: List[str] = []
-        name_to_key: Dict[str, str] = {}
-        key_to_name: Dict[str, str] = {}
-        user_presets: List[str] = []
-
-        for key, profile in profiles.items():
-            base_name = profile.get("name") or key
-            preset_type = profile.get("presetType")
-            type_label = None
-            if key.startswith("quick_"):
-                # A copy of the preset that the app's quick start button uses
-                type_label = "Quick Start"
-            elif preset_type == "subaruPreset":
-                type_label = "Subaru Preset"
-            elif preset_type == "userPreset":
-                type_label = "User Preset"
-            elif preset_type:
-                type_label = str(preset_type)
-
-            label = f"{base_name} ({type_label})" if type_label else base_name
-            options.append(label)
-            name_to_key[label] = key
-            key_to_name[key] = label
-
-            if preset_type == "userPreset" and not key.startswith("quick_"):
-                user_presets.append(label)
-
-        options.sort()
-        user_presets.sort()
-        self._name_to_key = name_to_key
+        key_to_name = climate_profile_labels(vehicle)
+        options = sorted(key_to_name.values())
+        user_presets = sorted(
+            name
+            for key, name in key_to_name.items()
+            if profiles[key].get("presetType") == "userPreset"
+            and not key.startswith("quick_")
+        )
+        self._name_to_key = name_to_key = {n: k for k, n in key_to_name.items()}
         self._key_to_name = key_to_name
         self._attr_options = options
         self._attr_available = bool(options)
@@ -140,6 +119,10 @@ class MySubaruClimateProfileSelect(SelectEntity, RestoreEntity):
             "profile_keys": list(profiles.keys()),
             "selected_profile_key": selected_store.get(self._vin),
             "user_presets": user_presets,
+            "run_minutes": {
+                name: climate_profile_minutes(vehicle, key)
+                for key, name in key_to_name.items()
+            },
         }
         self.async_write_ha_state()
 

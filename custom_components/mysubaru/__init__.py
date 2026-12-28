@@ -18,6 +18,7 @@ from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
     HomeAssistantError,
+    ServiceValidationError,
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
@@ -42,7 +43,15 @@ from .const import (
     STALE_DELAY,
     UPDATE_SIGNAL,
 )
-from .helpers import AppError, async_api_call, async_command, auth_headers, http_base
+from .helpers import (
+    AppError,
+    async_api_call,
+    async_command,
+    async_remote_start,
+    auth_headers,
+    climate_profile_labels,
+    http_base,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,6 +76,7 @@ SIGN_IN_REASONS = {
 
 # Service names registered by this integration, used for cleanup on unload.
 SERVICES = (
+    "remote_start",
     "get_trips",
     "get_recalls",
     "get_warning_lights",
@@ -94,20 +104,17 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 def _track_engine(store: Dict[str, Any], status: Dict[str, Any]) -> None:
     """Estimate how long a remote start lasts; MySubaru doesn't tell."""
+    vin = status["vin"]
+    requested = store.setdefault("start_minutes", {})
+    if status["command"] == "remote_start" and status["status"] == "error":
+        requested.pop(vin, None)
     if status["status"] != "finished":
         return
-    vin = status["vin"]
     running_until = store.setdefault("running_until", {})
     if status["command"] == "remote_stop":
         running_until.pop(vin, None)
     elif status["command"] == "remote_start":
-        vehicle = store.get("vehicles", {}).get(vin, {})
-        key = store.get("selected_climate_profile", {}).get(vin)
-        profile = (vehicle.get("ClimateProfiles") or {}).get(key) or {}
-        try:
-            minutes = int(profile["runTimeMinutes"])
-        except (KeyError, TypeError, ValueError):
-            minutes = DEFAULT_RUN_MINUTES
+        minutes = requested.pop(vin, DEFAULT_RUN_MINUTES)
         running_until[vin] = dt_util.utcnow() + timedelta(minutes=minutes)
 
 
@@ -582,6 +589,24 @@ def _register_services(hass: HomeAssistant, base_http: str) -> None:
         }
         await _post(f"{base_http}/vehicle/{vin}/request_roadside_assistance", payload)
 
+    async def handle_remote_start(call: ServiceCall) -> None:
+        vin = call.data["vin"]
+        vehicle = hass.data.get(DOMAIN, {}).get("vehicles", {}).get(vin)
+        if vehicle is None:
+            raise ServiceValidationError(f"There is no vehicle with the VIN {vin}")
+        key = None
+        if wanted := call.data.get("climate_profile"):
+            labels = climate_profile_labels(vehicle)
+            key = next((k for k, name in labels.items() if wanted in (k, name)), None)
+            if key is None:
+                raise ServiceValidationError(
+                    f"There is no climate profile {wanted}; choose one of "
+                    + ", ".join(sorted(labels.values()))
+                )
+        await async_remote_start(
+            hass, vin, profile=key, run_time=call.data.get("run_time")
+        )
+
     async def handle_refresh_vehicles(call: ServiceCall) -> None:
         await _post(f"{base_http}/auth/refresh_vehicles")
 
@@ -589,6 +614,18 @@ def _register_services(hass: HomeAssistant, base_http: str) -> None:
 
     svc = hass.services
 
+    svc.async_register(
+        DOMAIN,
+        "remote_start",
+        handle_remote_start,
+        schema=vol.Schema(
+            {
+                vol.Required("vin"): str,
+                vol.Optional("climate_profile"): str,
+                vol.Optional("run_time"): vol.All(vol.Coerce(int), vol.In((1, 5, 10))),
+            }
+        ),
+    )
     svc.async_register(DOMAIN, "get_trips", handle_get_trips, schema=VIN_SCHEMA)
     svc.async_register(DOMAIN, "get_recalls", handle_get_recalls, schema=VIN_SCHEMA)
     svc.async_register(
